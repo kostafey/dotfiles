@@ -236,6 +236,29 @@ else the current directory. Per-project state is keyed by
   One delegate runs per project at a time; others wait within their
   `--timeout`.
 
+## Windows
+
+The script runs from Git Bash (Claude Code's Bash tool on Windows) with the
+Windows Python; `install.bat` links the skill directory. What differs:
+
+- COMMAND runs in Git's bash, from PATH or next to `git`. Called by name,
+  CreateProcess would take `System32\bash.exe`, which starts WSL.
+- The lock is `msvcrt.locking`.
+- COMMAND and Pi run in a job object of their own, and a timeout ends the
+  job with every process in it. `taskkill /T` would miss some: it follows
+  parent links, and they break at each fork and exec of Cygwin's bash.
+- Output is read when `PeekNamedPipe` says some is there, since `select`
+  takes no pipes. A read blocked in a thread would not do: closing the pipe
+  waits for it while a background child holds the pipe open.
+- Pi runs as `node pi-launcher.js`, the launcher that Pi's installer puts
+  next to `pi.cmd`. Through the `.cmd` shim, cmd.exe would cut the command
+  line at the first newline of an argument, losing all of the `run --model`
+  prompt after its first line.
+- stdout and stderr are UTF-8, whatever the console code page.
+
+Checked on 2026-12-09 on Windows 11 with Python 3.13 and Git for Windows,
+every mode; the POSIX side, `run` only, on Ubuntu 24.04 under WSL.
+
 ## Model
 
 The script pins `--provider local --model qwen3.5-4b --thinking off -ne -ns

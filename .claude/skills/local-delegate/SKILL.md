@@ -11,7 +11,8 @@ to a small local model (driven by Pi on llama.cpp).
 
 `pi-delegate` is a script in this skill's directory (the base directory
 shown when the skill loads). Call it by that path, `<skill-dir>/pi-delegate`
-in the examples below: it need not be on PATH.
+in the examples below: it need not be on PATH. On Windows call it from the
+Bash tool (Git Bash): PowerShell does not start a script by its `#!` line.
 
 ## `run`: a command whose output you only need the gist of
 

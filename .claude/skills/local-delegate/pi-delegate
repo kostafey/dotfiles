@@ -18,7 +18,6 @@ See README.md next to the real path of this script.
 """
 
 import argparse
-import fcntl
 import hashlib
 import json
 import os
@@ -33,6 +32,33 @@ import time
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:  # Windows
+    fcntl = None
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    def winapi(name, restype, *argtypes):
+        function = getattr(ctypes.WinDLL("kernel32"), name)
+        function.restype, function.argtypes = restype, argtypes
+        return function
+
+    HANDLE, DWORD, BOOL = wintypes.HANDLE, wintypes.DWORD, wintypes.BOOL
+    PeekNamedPipe = winapi("PeekNamedPipe", BOOL, HANDLE, ctypes.c_void_p,
+                           DWORD, wintypes.LPDWORD, wintypes.LPDWORD,
+                           wintypes.LPDWORD)
+    CreateJobObjectW = winapi("CreateJobObjectW", HANDLE, ctypes.c_void_p,
+                              wintypes.LPCWSTR)
+    OpenProcess = winapi("OpenProcess", HANDLE, DWORD, BOOL, DWORD)
+    AssignProcessToJobObject = winapi("AssignProcessToJobObject", BOOL,
+                                      HANDLE, HANDLE)
+    TerminateJobObject = winapi("TerminateJobObject", BOOL, HANDLE,
+                                wintypes.UINT)
+    CloseHandle = winapi("CloseHandle", BOOL, HANDLE)
+    PROCESS_TERMINATE, PROCESS_SET_QUOTA = 0x0001, 0x0100
 
 PROVIDER = "local"
 MODEL = "qwen3.5-4b"
@@ -109,9 +135,12 @@ class ProjectLock:
         waiting = False
         while True:
             try:
-                fcntl.flock(self.file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                if fcntl:
+                    fcntl.flock(self.file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                else:
+                    msvcrt.locking(self.file.fileno(), msvcrt.LK_NBLCK, 1)
                 return self
-            except BlockingIOError:
+            except (BlockingIOError, PermissionError):
                 if not waiting:
                     warn("waiting for another pi-delegate in this project")
                     waiting = True
@@ -131,17 +160,34 @@ def base_url():
     agent_dir = Path(os.environ.get("PI_CODING_AGENT_DIR")
                      or Path.home() / ".pi/agent")
     try:
-        models = json.loads((agent_dir / "models.json").read_text())
+        models = json.loads((agent_dir / "models.json")
+                            .read_text(encoding="utf-8"))
         url = models["providers"][PROVIDER]["baseUrl"]
         return re.sub(r"/v1/?$", "", url.rstrip("/"))
     except (OSError, ValueError, KeyError, TypeError):
         return DEFAULT_BASE_URL
 
 
+def pi_command():
+    """Pi's argv prefix.  On Windows `pi' is a .cmd shim, and cmd.exe cuts
+    the command line at the first newline of an argument and acts on `&' and
+    `|' in it, so the shim's script runs under node instead."""
+    found = shutil.which("pi")
+    if not found:
+        raise Unavailable("`pi' is not on PATH")
+    if os.name == "nt" and found.lower().endswith((".cmd", ".bat")):
+        launcher = Path(found).with_name("pi-launcher.js")
+        node = shutil.which("node")
+        if not (launcher.is_file() and node):
+            raise Unavailable(f"`pi' is the shim {found}, and node or "
+                              f"{launcher.name} next to it is missing")
+        return [node, str(launcher)]
+    return [found]
+
+
 def preflight():
     """Return the server context size (or None); raise Unavailable fast."""
-    if not shutil.which("pi"):
-        raise Unavailable("`pi' is not on PATH")
+    pi_command()
     url = base_url()
     try:
         with urllib.request.urlopen(f"{url}/health", timeout=0.5) as reply:
@@ -159,7 +205,38 @@ def preflight():
         return None
 
 
+def spawn(command, **popen):
+    """Popen COMMAND in a group of its own, which kill_group ends with all
+    its children.  On Windows the group is a job object: the children join
+    it, while the parent links that taskkill /T follows break at each fork
+    and exec of Cygwin's bash."""
+    proc = subprocess.Popen(command, start_new_session=True, **popen)
+    proc.job = None
+    if os.name == "nt":
+        job = CreateJobObjectW(None, None)
+        handle = OpenProcess(PROCESS_TERMINATE | PROCESS_SET_QUOTA, False,
+                             proc.pid)
+        if job and handle and AssignProcessToJobObject(job, handle):
+            proc.job = job
+        elif job:
+            CloseHandle(job)
+        if handle:
+            CloseHandle(handle)
+    return proc
+
+
 def kill_group(proc):
+    if os.name == "nt":
+        if proc.job:
+            TerminateJobObject(proc.job, 1)
+        else:
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+                           capture_output=True)
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        return
     for sig, grace in ((signal.SIGTERM, 5), (signal.SIGKILL, 5)):
         try:
             os.killpg(proc.pid, sig)
@@ -174,9 +251,9 @@ def kill_group(proc):
 
 def pi(args, cwd, deadline, stdin_text=None):
     """Run Pi pinned to the local model; return its stdout."""
-    command = ["pi", "-p", *PIN_FLAGS, *args]
-    proc = subprocess.Popen(
-        command, cwd=cwd, text=True, start_new_session=True,
+    command = [*pi_command(), "-p", *PIN_FLAGS, *args]
+    proc = spawn(
+        command, cwd=cwd, encoding="utf-8", errors="replace",
         stdin=subprocess.PIPE if stdin_text is not None else subprocess.DEVNULL,
         stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
@@ -227,15 +304,64 @@ def log_header(command):
     return f"# pi-delegate: $ {command}\n"
 
 
+def bash():
+    """The bash that runs COMMAND.  On Windows CreateProcess looks in
+    System32, where bash.exe starts WSL, before PATH: take Git's bash."""
+    if os.name != "nt":
+        return "bash"
+    found = shutil.which("bash")
+    windows = os.path.normcase(os.environ.get("SystemRoot", r"C:\Windows"))
+    if found and not (os.path.normcase(found).startswith(windows)
+                      or "\\windowsapps\\" in os.path.normcase(found)):
+        return found
+    git = shutil.which("git")
+    for directory in Path(git).parents if git else ():
+        for candidate in (directory / "bin" / "bash.exe",
+                          directory / "usr" / "bin" / "bash.exe"):
+            if candidate.is_file():
+                return str(candidate)
+    raise Unavailable("Git Bash not found: bash on PATH is "
+                      f"{found or 'missing'}")
+
+
+class PipeReader:
+    """Chunks of a pipe as they come.  select() takes no pipes on Windows:
+    there PeekNamedPipe tells how much a read gets without blocking.  A read
+    left blocked in a thread would not do, as closing the pipe waits for it
+    while a background child holds the pipe open."""
+
+    def __init__(self, fd):
+        self.fd = fd
+        if os.name == "nt":
+            self.handle = msvcrt.get_osfhandle(fd)
+
+    def read(self, timeout):
+        """A chunk, b"" at the end, or None if none came within TIMEOUT."""
+        if os.name != "nt":
+            ready, _, _ = select.select([self.fd], [], [], timeout)
+            return os.read(self.fd, 65536) if ready else None
+        end = time.monotonic() + timeout
+        while True:
+            available = wintypes.DWORD()
+            if not PeekNamedPipe(self.handle, None, 0, None,
+                                 ctypes.byref(available), None):
+                return b""  # broken pipe: every writer has closed it
+            if available.value:
+                return os.read(self.fd, min(available.value, 65536))
+            if time.monotonic() >= end:
+                return None
+            time.sleep(0.02)
+
+
 def run_command(command, cwd, log, deadline):
     """Run COMMAND in bash, merged output teed to LOG.
     Return (raw output, exit code or None on timeout, seconds)."""
     start = time.monotonic()
     chunks = []
-    proc = subprocess.Popen(["bash", "-lc", command], cwd=cwd,
-                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, start_new_session=True)
-    fd = proc.stdout.fileno()
+    proc = spawn([bash(), "-lc", command], cwd=cwd,
+                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                 stderr=subprocess.STDOUT)
+    reader = PipeReader(proc.stdout.fileno())
     exited_at = None
     with open(log, "wb") as out:
         out.write(log_header(command).encode())
@@ -249,9 +375,8 @@ def run_command(command, cwd, log, deadline):
             # A background child may hold the pipe open after COMMAND exits.
             if exited_at is not None and now - exited_at > 2:
                 break
-            ready, _, _ = select.select([fd], [], [], 0.2)
-            if ready:
-                chunk = os.read(fd, 65536)
+            chunk = reader.read(0.2)
+            if chunk is not None:
                 if not chunk:
                     break
                 chunks.append(chunk)
@@ -1232,6 +1357,10 @@ def main():
                           "earlier --session asks found")
     ask.add_argument("task", nargs=argparse.REMAINDER)
     commands.add_parser("reset", help="drop this project's ask session")
+    # The quoted log lines are UTF-8; Windows would write them in its ANSI
+    # code page and fail on the first character outside it.
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
     args = parser.parse_args()
     return {"run": cmd_run, "ask": cmd_ask, "reset": cmd_reset}[args.mode](args)
 
