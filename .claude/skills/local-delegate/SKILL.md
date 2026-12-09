@@ -1,6 +1,6 @@
 ---
 name: local-delegate
-description: Run long-output deterministic commands (test suites, builds, log scans, large diffs) through `pi-delegate run -- <cmd>` and read only a short report quoted from the log, whenever a command is expected to print more than ~50 lines. Use `pi-delegate ask "<task>"` to hand an investigation whose details you don't need in context to a local model. If it exits 3, read the log it names or run the command yourself.
+description: Run long-output deterministic commands (test suites, builds, log scans, large diffs) through this skill's `pi-delegate run -- <cmd>` and read only a short report quoted from the log, whenever a command is expected to print more than ~50 lines. Use its `pi-delegate ask "<task>"` to hand an investigation whose details you don't need in context to a local model. If it exits 3, read the log it names or run the command yourself.
 ---
 
 # Local delegate
@@ -9,12 +9,16 @@ description: Run long-output deterministic commands (test suites, builds, log sc
 the raw output stays in a log file. `pi-delegate ask` hands an investigation
 to a small local model (driven by Pi on llama.cpp).
 
+`pi-delegate` is a script in this skill's directory (the base directory
+shown when the skill loads). Call it by that path, `<skill-dir>/pi-delegate`
+in the examples below: it need not be on PATH.
+
 ## `run`: a command whose output you only need the gist of
 
 ```sh
-pi-delegate run -- sbt test
-pi-delegate run --timeout 1800 -- sbt "testOnly *UserSpec"
-pi-delegate run -- 'git log -p main..HEAD | grep -n TODO'
+<skill-dir>/pi-delegate run -- sbt test
+<skill-dir>/pi-delegate run --timeout 1800 -- sbt "testOnly *UserSpec"
+<skill-dir>/pi-delegate run -- 'git log -p main..HEAD | grep -n TODO'
 ```
 
 The command runs in the project root (git or pijul), whatever the current
@@ -75,17 +79,17 @@ operation) when a suite needs longer.
 ## `ask`: an investigation whose details you don't need
 
 ```sh
-pi-delegate ask "Find out why the build fails on the scala-3.4 branch"
+<skill-dir>/pi-delegate ask "Find out why the build fails on the scala-3.4 branch"
 ```
 
 The local model works with `read` and `bash` only and answers in at most 20
 lines. Each ask starts clean, so name in the task everything it needs.
 `--session` goes on in the project's session with the earlier `--session`
 asks, but the model holds on to what it said there, wrong conclusions
-included; `pi-delegate reset` drops that session. It is a small model: it
-finds things well (where X is, who calls Y, how many files do Z) and reasons
-about runtime behaviour poorly. Give it narrow, checkable tasks, and verify
-what matters before acting on it.
+included; `<skill-dir>/pi-delegate reset` drops that session. It is a small
+model: it finds things well (where X is, who calls Y, how many files do Z)
+and reasons about runtime behaviour poorly. Give it narrow, checkable tasks,
+and verify what matters before acting on it.
 
 ## Exit codes
 

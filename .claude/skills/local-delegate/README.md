@@ -9,13 +9,14 @@ Files, in the `local-delegate` skill directory of the dotfiles
 
 - `SKILL.md`: tells Claude Code when and how to use the script.
   `~/.claude/CLAUDE.md` points at the skill.
-- `pi-delegate`: the script (Python 3, stdlib only), linked from
-  `~/.local/bin/pi-delegate`.
+- `pi-delegate`: the script (Python 3, stdlib only). Claude Code calls it
+  by its path in the skill directory, so it needs no link on PATH; link it
+  into `~/.local/bin` only to run it by hand or from another agent.
 - `pi-delegate-ask.md`: the system prompt appended in `ask` mode. The script
-  finds it next to its own real path, so it needs no link.
+  finds it next to its own real path, so it needs no link either.
 - `README.md`: this file.
 
-`install.sh` creates both links.
+`install.sh` links the skill directory.
 
 ## Modes
 

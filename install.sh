@@ -14,10 +14,6 @@
 mkdir -p ~/.claude/themes ~/.claude/skills
 ln -sf /data/dotfiles/.claude/themes/organic-green.json ~/.claude/themes/organic-green.json
 ln -sfn /data/dotfiles/.claude/skills/local-delegate ~/.claude/skills/local-delegate
-# pi-delegate, the script of the local-delegate skill: Claude Code hands
-# long-output commands to it, and investigations to the local model
-mkdir -p ~/.local/bin
-ln -sf /data/dotfiles/.claude/skills/local-delegate/pi-delegate ~/.local/bin/pi-delegate
 ln -sfn /data/dotfiles/.claude/skills/ascii-diagram ~/.claude/skills/ascii-diagram
 ln -sfn /data/dotfiles/.claude/skills/graph-easy ~/.claude/skills/graph-easy
 for f in CLAUDE.md settings.json statusline.js; do
