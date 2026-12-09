@@ -20,6 +20,18 @@
     "type": "command",
     "command": "node ~/.claude/statusline.js"
   },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.claude/skills/ascii-diagram/check-copy.py\"; [ ! -f \"$f\" ] || python3 \"$f\""
+          }
+        ]
+      }
+    ]
+  },
   "effortLevel": "xhigh",
   "modelSettings": {
     "claude-opus-5-5": {

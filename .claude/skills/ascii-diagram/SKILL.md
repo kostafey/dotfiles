@@ -1,146 +1,109 @@
 ---
 name: ascii-diagram
-description: Draw a diagram in the response as text, rendered from Mermaid by the mermaid-ascii CLI. Use when a part of the answer is a flow, a call sequence, a state machine, module or service dependencies, or a request path that boxes and arrows show better than prose; also when the user asks for a diagram, a scheme or a picture of how something works, or invokes /ascii-diagram. Not for tables, plain lists or directory trees.
+description: Draw a diagram in the response as text, rendered from Mermaid by the mermaid-ascii CLI. Use when a part of the answer is a flow, a call sequence, a state machine, module or service dependencies, a request path, or database tables and their relations that boxes and arrows show better than prose; also when the user asks for a diagram, a scheme or a picture of how something works, or invokes /ascii-diagram. Not for tables, plain lists or directory trees.
 ---
 
 # ASCII diagram
 
 Layout by hand drifts: boxes misalign and arrows miss them. Write the
-diagram in Mermaid and let `mermaid-ascii` lay it out, then put its output
-into the response unchanged.
+diagram in Mermaid, let `render.py` lay it out with `mermaid-ascii` and
+check the result, then put its output into the response unchanged.
 
 ## Steps
 
-1. Write the diagram in Mermaid, using only the syntax listed under
-   "Supported syntax" below.
-2. Render it with `render.sh` from this skill's directory (the base
+1. Write the diagram in Mermaid: a `graph TD`, a `sequenceDiagram` for
+   calls between participants, or an `erDiagram` for tables and their
+   relations.
+2. Render it with `render.py` from this skill's directory (the base
    directory shown when the skill loads), passing the source on stdin
    with a quoted heredoc:
 
    ```bash
-   <skill-dir>/render.sh <<'EOF'
+   <skill-dir>/render.py <<'EOF'
    graph TD
      A[Request] -->|valid token| B[Response]
      A -->|expired| C[401]
    EOF
    ```
 
-   The script runs `mermaid-ascii -f - -p 0 -x 4 -y 2 --max-width W`,
-   W being the width of the terminal Claude Code runs in, less 4 for the
-   indent of the response, or 100 when the script finds no terminal.
-   Arguments given to it are added after these and override them. In a
-   `graph` it first turns the spaces inside edge labels (`-->|...|`)
-   into U+2003 EM SPACE: mermaid-ascii draws the edge line over ASCII
-   spaces and cuts a label centred on it (`valid│token`). So write
-   labels with plain spaces, and never type U+2003 or an escape for it
-   yourself.
-3. Check the drawing against the source: every node and edge is there,
-   no Mermaid syntax shows up as a node label, and no label runs over a
-   line. Unsupported lines inside a diagram exit with 0 and are drawn as
-   nodes, so the exit code proves nothing; only an unknown diagram type
-   exits with 1. On a bad result fix the source and render again.
-
-   A line before the drawing may speak of the width. `note: graph
-   exceeded --max-width ...; used compact spacing` means the graph fits
-   after all. `warning: ... could not fit --max-width` means it is wider
-   than the terminal: turn `LR` into `TD`, or split the diagram. Neither
-   line goes into the response.
-4. Copy the output into the response in a ```` ```text ```` block,
+3. Act on the exit code; stderr says what is wrong.
+   - `0`: the drawing is on stdout. The lines on stderr are not part of
+     it: `source:` (see "Source and drawing"), `lint:` warnings, and
+     mermaid-ascii's `note:` or `warning:` about the width. After a
+     `lint:` warning or a width `warning:`, split or simplify the
+     diagram and render again, unless it cannot be helped.
+   - `3`: rejected before rendering. Change the source as the message
+     says.
+   - `4`: the drawing lost a label, or a line runs through one. It is
+     printed for diagnosis only. Simplify the layout: shorter labels, a
+     chain instead of branches, or two diagrams.
+   - `1`: mermaid-ascii could not read the source (an unknown diagram
+     type, an invalid `sequenceDiagram` or `erDiagram` line); `2`: it
+     crashed.
+4. Copy the drawing into the response in a ```` ```text ```` block,
    character for character. Do not realign, shorten or translate it;
-   to change the picture, change the source and render again.
+   to change the picture, change the source and render again. A Stop
+   hook compares the copy with the saved drawing and asks for the
+   diagram again when they differ.
 
 ## Form
 
 - Prefer `graph TD`; `LR` outgrows the terminal width quickly.
 - At most about 12 nodes; split a larger picture into several, or keep
   only the part the answer is about.
-- Branches may join again: fan-in (`A & B --> C`) and a diamond (`A`
-  to `B` and `C`, both to `D`) are drawn cleanly. Keep branching to two
-  levels, though. A third level puts a child under the neighbouring
-  branch's node, where it seems to belong to that node, and with labels
-  the layout breaks: labels land across lines, arrows enter boxes from
-  the side, a line runs through a label. Neither shorter labels nor
-  `LR` fix that; draw the same content as a chain, or split it into two
-  diagrams.
+- Branches may join again: fan-in and a diamond are drawn cleanly. But
+  branching more than two levels deep puts a child under the
+  neighbouring branch's node, where it seems to belong to that node:
+  draw such content as a chain, or split it.
 - A state machine is a `graph TD` with the event on each edge
-  (`I -->|start| R`); `stateDiagram` is not supported. Keep it to one
-  edge going back up the graph: all such edges run in one column on the
-  right and merge there, so with two of them the picture shows a
-  transition that is not in the source. Name the other back edges in
-  the prose.
-- Short labels, in the language of the response. Cyrillic is laid out
-  correctly.
-- Short edge labels, in `graph` and in `sequenceDiagram` alike: a long
-  one is drawn across the edge line or past the arrow. Put the detail
-  into the node, or into the prose around the diagram.
+  (`I -->|start| R`). Edges going back up the graph over the same
+  levels run in one column and merge, so `render.py` lets only one of
+  them through: name the others in the prose.
+- Short labels, in the language of the response; Cyrillic is laid out
+  correctly. Short edge labels too, in `graph` and `sequenceDiagram`
+  alike: a long one runs past the arrow. Put the detail into the node,
+  or into the prose around the diagram.
 - Add `--ascii` only when the user asks for plain ASCII.
 - One diagram serves one point of the answer; the prose around it says
   what to look at, and does not repeat the picture.
 
 ## Options
 
-`render.sh` sets `-f -`, `-p 0`, `-x 4`, `-y 2` and `--max-width`; pass
-others after it, or one of these to override it.
+`render.py` runs `mermaid-ascii -f - -p 0 -x 4 -y 2 --max-width W`, W
+being the width of the terminal Claude Code runs in, less 4 for the
+indent of the response, or 100 when there is none. Arguments given to
+`render.py` are added after these and override them, e.g.
+`--max-width 120` or `--ascii`. `--max-width auto` fails here: it needs
+stdout to be a terminal, and the Bash tool gives its commands none.
 
-| Flag | Meaning |
-|---|---|
-| `-f -` | read the source from stdin (`-f FILE` reads a file) |
-| `-p N` | padding between text and border, default 1 |
-| `-x N`, `-y N` | horizontal and vertical space between nodes, default 5 |
-| `--max-width N` | maximum width in terminal columns: the spacing shrinks to fit, the boxes do not |
-| `-a`, `--ascii` | plain ASCII instead of box-drawing characters |
+In a `graph`, `render.py` turns the spaces inside edge labels into
+U+2003 EM SPACE, since mermaid-ascii otherwise cuts a label with the
+edge line: write labels with plain spaces, never U+2003 yourself.
 
-`--max-width auto` fails here: it needs stdout to be a terminal, and the
-Bash tool gives its commands none.
+## Syntax
 
-## Supported syntax
-
-Checked against the installed mermaid-ascii on Dec 8, 2026; anything not
-listed here is unverified, render it and look before using it.
-
-mermaid-ascii knows two diagram types, named by the first line of the
-source: `graph` (`flowchart` is the same) and `sequenceDiagram`. For any
-other first line, such as `stateDiagram-v2` or `classDiagram`, it draws
-nothing: it prints an `unsupported graph type` error and exits with 1.
-Draw such content as a `graph`.
+Checked against the installed mermaid-ascii on Dec 8 and 9, 2026;
+anything not listed here is unverified, render it and look before using
+it.
 
 ### `graph` / `flowchart`
 
-Works:
-
-- `graph TD` (also `TB`) and `graph LR`; `flowchart` is the same.
-- Nodes `A`, `A[label]`, `A["label, with (punctuation)"]`; `<br>` in a
-  label breaks the line, and also adds an empty line between the two,
-  so each such node grows by two lines. In a long chain keep labels on
-  one line, and use `<br>` only where a node really needs a second
-  line.
-- Edges `A --> B`, `A --- B` (no arrowhead), `A -->|label| B`,
-  `A -.-> B` (dotted: `┄`, `┆`), `A ==> B` (thick: `━`, `┃`); chains
-  `A --> B --> C`, also mixed: `A --- B --> C`; fan-in `A & B --> C`;
-  self-loops `A --> A`.
+- Direction `TD` (also `TB`) or `LR`; `RL` is drawn as `LR`, `BT` as
+  `TD`.
+- Nodes `A`, `A[label]`, `A["label, with (punctuation)"]`. `(round)`,
+  `{diamond}` and `((circle))` are drawn as rectangles too; `[/para/]`
+  keeps the slashes as text. `<br>` breaks a label and adds an empty
+  line, so use it only where a node really needs two lines.
+- Edges `-->`, `---` (no arrowhead), `-.->` (dotted), `==>` (thick),
+  `<-->`; a label as `A -->|text| B`; chains `A --> B --> C`; fan-in
+  `A & B --> C`; self-loops `A --> A`, though the loop can cut a short
+  label (`render.py` then exits with 4).
 - `%%` comment lines.
-
-Drawn differently from Mermaid:
-
-- Every shape is a rectangle: `(round)`, `{diamond}` and `((circle))`
-  lose their brackets, `[/para/]` keeps the slashes as text.
-- With `-y 1` a vertical edge has no room for its line, only the arrow
-  head `▼` is drawn, so dotted and thick edges look plain.
-- `graph RL` is drawn as `LR` and `graph BT` as `TD`.
-
-Do not use:
-
-- `A -- text --> B`, Mermaid's other edge label form: it is not parsed
-  as a label, `A -- text` becomes the label of node A. Use
-  `A -->|text| B`.
-- `class`, `style`, `linkStyle` lines: drawn as junk nodes.
-- `subgraph`: the layout breaks, nodes overlap the group border.
-- `-y 1`: a self-loop `A --> A` then makes the tool panic (exit 2). With
-  `-y 2` or more it is drawn fine, so keep `-y` at 2 or above.
+- `render.py` rejects `subgraph`, the styling lines `class`, `classDef`,
+  `style`, `linkStyle` and `click`, and the edge label forms
+  `A -- text --> B`, `A -. text .-> B` and `A == text ==> B`.
 
 ### `sequenceDiagram`
-
-Works:
 
 - `participant X as Name`, `actor X` (drawn as a box).
 - Messages `->>` (solid), `-->>` (dotted reply), `-x` (lost message),
@@ -148,11 +111,14 @@ Works:
 - `Note over A,B: text`, `loop label ... end`,
   `alt label ... else label ... end`.
 
-Example: short ids with `as` names, one-word messages, replies dotted,
-the branch in `alt`:
+Each participant adds a column of about 15 characters, so six of them
+already fill a 100-column terminal: keep the participants to the ones
+the answer is about, and shorten long names in `as` (for functions,
+drop the common prefix and say so in the prose). Example, with short
+ids, one-word messages, replies dotted and the branch in `alt`:
 
 ```bash
-<skill-dir>/render.sh <<'EOF'
+<skill-dir>/render.py <<'EOF'
 sequenceDiagram
   participant C as Client
   participant S as Server
@@ -168,14 +134,59 @@ sequenceDiagram
 EOF
 ```
 
-Each participant adds a column of about 15 characters, so six of them
-already fill a 100-column terminal: keep the participants to the ones
-the answer is about, and shorten long names in `as` (for functions,
-drop the common prefix and say so in the prose).
+### `erDiagram`
+
+- Relationships `A ||--o{ B : places`. Ends: `||` exactly one, `|o`
+  (`o|`) zero or one, `|{` (`}|`) one or more, `o{` (`}o`) zero or more;
+  the words `only one`, `zero or one`, `one or more`, `zero or many` work
+  too (`A one or more -- only one B : x`). `--` is drawn solid
+  (identifying), `..` dotted.
+- The label follows the colon, quoted when it has spaces
+  (`: "is in"`); `: ""` leaves it out. Self-relationships
+  (`EMPLOYEE ||--o{ EMPLOYEE : manages`) work.
+- Attribute blocks are drawn as a table under the name:
+
+  ```
+  CUSTOMER {
+    string email PK "login"
+    int age
+  }
+  ```
+
+  Keys `PK`, `FK`, `UK`, and a quoted comment, are optional.
+- A name with spaces or in Cyrillic: quote it (`"Покупатель"`), or
+  declare an alias on a line of its own (`p["Покупатель"]`) and write
+  `p` in the relationships. `render.py` rejects an alias inside a
+  relationship, which would be drawn with its brackets.
+- An entity on a line of its own is drawn without relationships.
+  `direction`, `style` and `classDef` lines are skipped.
+- An invalid line exits with 1 and names the line.
+
+Entities are laid out in rows of up to three, in the order they first
+appear, and the relationships are routed around them. A chain of four
+entities stays readable; once an entity has two or three
+relationships, the lines cross (`┼`) and the ends are hard to tell
+apart. Keep to about four entities, and split a larger schema.
+`--max-width` does not shrink an `erDiagram` (nor a `sequenceDiagram`);
+`render.py` warns when it is wider than the terminal.
+
+### Other types
+
+Any other type, such as `stateDiagram-v2` or `classDiagram`, exits
+with 1: draw such content as a `graph`.
+
+## Source and drawing
+
+`render.py` keeps the source (`.mmd`) and the drawing (`.txt`) of each
+diagram that passed its checks in
+`${XDG_CACHE_HOME:-~/.cache}/ascii-diagram/<session>/`, the last 50 per
+session, and prints the source's path as `source:`. When the user wants
+to change a diagram, give them that path; when they hand back an edited
+source, render it as it is.
 
 ## When mermaid-ascii is missing
 
-If `render.sh` reports `mermaid-ascii: command not found`, say so and
+If `render.py` reports `mermaid-ascii: command not found`, say so and
 give the install command
 `go install github.com/AlexanderGrooff/mermaid-ascii@latest`; do not draw
 the diagram by hand instead.
