@@ -19,6 +19,7 @@ ln -sfn /data/dotfiles/.claude/skills/local-delegate ~/.claude/skills/local-dele
 mkdir -p ~/.local/bin
 ln -sf /data/dotfiles/.claude/skills/local-delegate/pi-delegate ~/.local/bin/pi-delegate
 ln -sfn /data/dotfiles/.claude/skills/ascii-diagram ~/.claude/skills/ascii-diagram
+ln -sfn /data/dotfiles/.claude/skills/graph-easy ~/.claude/skills/graph-easy
 for f in CLAUDE.md settings.json statusline.js; do
     ln -sf /data/dotfiles/.claude/$f ~/.claude/$f
 done
