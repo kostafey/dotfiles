@@ -12,7 +12,7 @@ space. A block equal to a drawing passes. A block that shares at least
 half its lines with a drawing but is not equal to it is a distorted copy:
 the hook names the first differing line on stderr and exits 2, which
 makes Claude send the diagram again. Other blocks are none of its
-business, nor is a block equal to a drawing of the ascii-diagram skill,
+business, nor is a block equal to a drawing of the mermaid-ascii skill,
 which has a copy of this hook of its own: a reply may show the same
 graph drawn by both.
 
@@ -27,7 +27,7 @@ import sys
 from pathlib import Path
 
 SKILL = "graph-easy"
-SIBLINGS = ("ascii-diagram",)    # their drawings are checked by their own hook
+SIBLINGS = ("mermaid-ascii",)    # their drawings are checked by their own hook
 FENCE = re.compile(r"^([ \t]*)```text[ \t]*\n(.*?)\n[ \t]*```", re.S | re.M)
 SIMILAR = 0.5
 

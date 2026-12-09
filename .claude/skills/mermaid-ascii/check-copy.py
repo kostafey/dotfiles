@@ -3,7 +3,7 @@
 exact copy of a drawing render.py saved in this session.
 
 render.py saves each checked drawing to
-${XDG_CACHE_HOME:-~/.cache}/ascii-diagram/<session>/*.txt. The hook takes
+${XDG_CACHE_HOME:-~/.cache}/mermaid-ascii/<session>/*.txt. The hook takes
 the text Claude wrote since the last prompt from the transcript, adds the
 last message from last_assistant_message of the hook input when the
 transcript does not hold it yet, and compares each ```text block with
@@ -26,7 +26,7 @@ import re
 import sys
 from pathlib import Path
 
-SKILL = "ascii-diagram"
+SKILL = "mermaid-ascii"
 SIBLINGS = ("graph-easy",)    # their drawings are checked by their own hook
 FENCE = re.compile(r"^([ \t]*)```text[ \t]*\n(.*?)\n[ \t]*```", re.S | re.M)
 SIMILAR = 0.5

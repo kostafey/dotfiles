@@ -20,8 +20,10 @@ scans, large diffs) go through `pi-delegate`: see the `local-delegate` skill.
 
 ## Diagrams
 
-When part of an answer is a flow, a call sequence, a state machine, or
-dependencies between modules or services with more than two or three steps,
-show it as a diagram made with the `ascii-diagram` skill, next to the prose.
-Never draw boxes and arrows by hand. Skip it for short answers and for
-anything a list or a table shows as well.
+When part of an answer is a flow, a state machine, dependencies between
+modules or services, a call sequence, or tables and their relations, with
+more than two or three steps or parts, show it as a diagram next to the
+prose: flows, state machines and dependencies with the `graph-easy` skill,
+call sequences and tables with the `mermaid-ascii` skill. Never draw boxes
+and arrows by hand. Skip it for short answers and for anything a list or a
+table shows as well.

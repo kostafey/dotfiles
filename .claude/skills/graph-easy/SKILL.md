@@ -1,6 +1,6 @@
 ---
 name: graph-easy
-description: Draw a diagram in the response as text: write it in Graphviz DOT and have the graph-easy CLI (Perl Graph::Easy) lay it out as Unicode box art. Use when the user invokes /graph-easy or asks for a Graph::Easy or DOT diagram; otherwise the ascii-diagram skill is the default. It routes cycles, deep branching, crossing edges and clusters, but draws no sequence diagrams.
+description: Draw a flowchart in the response as text: write it in Graphviz DOT and have the graph-easy CLI (Perl Graph::Easy) lay it out as Unicode box art. Use when a part of the answer is a flow, a state machine, module or service dependencies, or a request path that boxes and arrows show better than prose; also when the user asks for a diagram, a scheme or a picture of how something works, or invokes /graph-easy. Call sequences between participants and database tables go to the mermaid-ascii skill. Not for tables, plain lists or directory trees.
 ---
 
 # Graph::Easy diagram from DOT
@@ -154,9 +154,8 @@ here is unverified, render it and look before using it.
 
 ### Not supported
 
-Sequence diagrams: DOT has no participants or lifelines. Use the
-ascii-diagram skill's `sequenceDiagram`, or a chain with numbered edge
-labels (`[label="1. login"]`).
+Sequence diagrams, with participants and lifelines, and tables with
+their relations: draw them with the mermaid-ascii skill.
 
 ## Examples
 
