@@ -8,3 +8,4 @@ node_modules
 .config/nvim/lua/lib/*
 .clj-kondo
 .lsp
+__pycache__
