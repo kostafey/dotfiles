@@ -4,15 +4,16 @@ Runs noisy commands for Claude Code and prints a short report of their log
 instead of hundreds of lines of output, and hands investigations to a local
 model. The model is Qwen3.5-4B on llama.cpp, driven by the Pi coding agent.
 
-Files, in this directory of the dotfiles:
+Files, in the `local-delegate` skill directory of the dotfiles
+(`.claude/skills/local-delegate`, linked from `~/.claude/skills/local-delegate`):
 
+- `SKILL.md`: tells Claude Code when and how to use the script.
+  `~/.claude/CLAUDE.md` points at the skill.
 - `pi-delegate`: the script (Python 3, stdlib only), linked from
   `~/.local/bin/pi-delegate`.
 - `pi-delegate-ask.md`: the system prompt appended in `ask` mode. The script
   finds it next to its own real path, so it needs no link.
-- `../.claude/skills/local-delegate/SKILL.md`: tells Claude Code when and how
-  to use it; the directory is linked from `~/.claude/skills/local-delegate`.
-  `~/.claude/CLAUDE.md` points at the skill.
+- `README.md`: this file.
 
 `install.sh` creates both links.
 
