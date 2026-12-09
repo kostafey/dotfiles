@@ -4,13 +4,15 @@ exact copy of a drawing render.py saved in this session.
 
 render.py saves each checked drawing to
 ${XDG_CACHE_HOME:-~/.cache}/ascii-diagram/<session>/*.txt. The hook takes
-the text Claude wrote since the last prompt from the transcript, and
-compares each ```text block with those drawings, ignoring trailing
-spaces and taking U+2003 EM SPACE for a space. A block equal to a drawing
-passes. A block that shares at least half its lines with a drawing but
-is not equal to it is a distorted copy: the hook names the first
-differing line on stderr and exits 2, which makes Claude send the
-diagram again. Other blocks are none of its business.
+the text Claude wrote since the last prompt from the transcript, adds the
+last message from last_assistant_message of the hook input when the
+transcript does not hold it yet, and compares each ```text block with
+those drawings, ignoring trailing spaces and taking U+2003 EM SPACE for a
+space. A block equal to a drawing passes. A block that shares at least
+half its lines with a drawing but is not equal to it is a distorted copy:
+the hook names the first differing line on stderr and exits 2, which
+makes Claude send the diagram again. Other blocks are none of its
+business.
 
 It exits 0 on anything unexpected, and when stop_hook_active is set, so
 that its own failure never blocks Claude or loops.
@@ -71,7 +73,26 @@ def first_difference(block, drawing):
     return (f"the copy has {len(block)} lines, the drawing {len(drawing)}")
 
 
+def checked_text(hook):
+    """The reply text to check: the transcript since the last prompt, and
+    the last message from the hook input. The transcript can lag behind
+    the hook and miss that message."""
+    try:
+        text = reply_text(hook["transcript_path"])
+    except (KeyError, OSError):
+        text = ""
+    last = hook.get("last_assistant_message") or ""
+    if last and last not in text:
+        text += "\n" + last
+    return text
+
+
 def main():
+    # Python on Windows defaults to the ANSI code page (cp1252): the hook
+    # input would come in garbled and the box drawing in the message out
+    # as \u escapes.
+    sys.stdin.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     hook = json.load(sys.stdin)
     if hook.get("stop_hook_active"):
         return 0
@@ -84,7 +105,7 @@ def main():
     if not drawings:
         return 0
     problems = []
-    for m in FENCE.finditer(reply_text(hook["transcript_path"])):
+    for m in FENCE.finditer(checked_text(hook)):
         block = normalize(m.group(2), m.group(1))
         if not block or block in drawings.values():
             continue
@@ -97,6 +118,7 @@ def main():
             problems.append(f"{path}: {first_difference(block, best)}")
     if not problems:
         return 0
+    problems = list(dict.fromkeys(problems))   # a message seen twice
     print("A diagram in the reply differs from the drawing render.py made. "
           "Send the diagram again, copied character for character from the "
           "file:\n" + "\n".join(problems), file=sys.stderr)

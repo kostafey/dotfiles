@@ -56,6 +56,7 @@ MAX_NODES = 12
 MAX_BRANCHING = 2
 KEEP_PER_SESSION = 50
 SESSION_MAX_AGE_DAYS = 30
+RENDER_TIMEOUT = 30
 
 ARROWS = ("<-->", "-.->", "-->", "---", "==>", "--o", "--x")
 STYLING = re.compile(r"^(class|classDef|style|linkStyle|click)\b")
@@ -373,6 +374,11 @@ def save(source, drawing):
 
 
 def main(args):
+    # Without UTF-8 mode, Python on Windows reads and writes the streams in
+    # the ANSI code page (cp1252), which holds neither Cyrillic nor box
+    # drawing.
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8")
     source = sys.stdin.read()
     lines = [(n, l) for n, l in enumerate(source.splitlines(), 1)
              if l.strip() and not l.strip().startswith("%%")]
@@ -409,10 +415,16 @@ def main(args):
         if value.isdigit():
             width = int(value)
     try:
-        run = subprocess.run(cmd, input=text, capture_output=True, text=True)
+        # A failed write to its stdin leaves mermaid-ascii waiting for the
+        # end of input, so it must not wait forever.
+        run = subprocess.run(cmd, input=text, capture_output=True,
+                             encoding="utf-8", timeout=RENDER_TIMEOUT)
     except FileNotFoundError:
         warn("mermaid-ascii: command not found")
         return 127
+    except subprocess.TimeoutExpired:
+        warn(f"mermaid-ascii did not finish in {RENDER_TIMEOUT} s")
+        return 2
     if run.stderr:
         sys.stderr.write(run.stderr if run.stderr.endswith("\n")
                          else run.stderr + "\n")
