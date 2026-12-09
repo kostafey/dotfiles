@@ -582,6 +582,28 @@ def trim(text):
     return "\n".join(lines)
 
 
+def graph_easy_command():
+    """The command that starts graph-easy. Windows cannot start the Perl
+    script itself, and its .bat wrapper runs the perl first in PATH, which
+    may be one without Graph::Easy (Git's MSYS perl): run the script with
+    the perl its #! line names instead."""
+    if os.name != "nt":
+        return ["graph-easy"]
+    for folder in os.environ.get("PATH", "").split(os.pathsep):
+        script = Path(folder) / "graph-easy"
+        if not folder or not script.is_file():
+            continue
+        try:
+            with open(script, encoding="utf-8", errors="replace") as f:
+                first = f.readline()
+        except OSError:
+            continue
+        m = re.match(r"#!\s*(.+?perl(?:\.exe)?)(?:\s|$)", first, re.I)
+        if m and Path(m.group(1)).is_file():
+            return [m.group(1), str(script)]
+    return ["graph-easy"]
+
+
 def graph_easy(cmd, source):
     """Run graph-easy -> (exit code for render.py, drawing, stderr)."""
     env = dict(os.environ, PERL_HASH_SEED="0", PERL_PERTURB_KEYS="0")
@@ -639,7 +661,7 @@ def main(args):
     if not source.strip():
         warn("render: the source is empty")
         return 3
-    cmd = ["graph-easy", "--from=graphviz", "--as=boxart",
+    cmd = graph_easy_command() + ["--from=graphviz", "--as=boxart",
            f"--timeout={LAYOUT_TIMEOUT}"] + passed
 
     try:
