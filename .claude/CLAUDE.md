@@ -23,7 +23,16 @@ scans, large diffs) go through `pi-delegate`: see the `local-delegate` skill.
 When part of an answer is a flow, a state machine, dependencies between
 modules or services, a call sequence, or tables and their relations, with
 more than two or three steps or parts, show it as a diagram next to the
-prose: flows, state machines and dependencies with the `graph-easy` skill,
-call sequences and tables with the `mermaid-ascii` skill. Never draw boxes
-and arrows by hand. Skip it for short answers and for anything a list or a
-table shows as well.
+prose. Skip it for short answers and for anything a list or a table shows
+as well.
+
+Draw it with a skill:
+
+- `graph-easy` - flows, state machines, dependencies.
+- `mermaid-ascii` - call sequences, tables and their relations.
+- `hand-drawn` - when the layout of the two above would lose what the
+  diagram is about: groups side by side, a side input or a side branch next
+  to a main chain, notes along lifelines, a schema split into more than two
+  ER diagrams.
+
+Never show a hand-drawn diagram that its `check.py` has not passed.
