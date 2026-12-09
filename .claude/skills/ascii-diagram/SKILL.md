@@ -25,33 +25,49 @@ into the response unchanged.
    EOF
    ```
 
-   The script runs `mermaid-ascii -f - -p 0 -x 4 -y 2`; arguments given
-   to it are added after these, e.g. `--max-width auto`. In a `graph`
-   it first turns the spaces inside edge labels (`-->|...|`) into
-   U+2003 EM SPACE: mermaid-ascii draws the edge line over ASCII spaces
-   and cuts a label centred on it (`valid│token`). So write labels with
-   plain spaces, and never type U+2003 or an escape for it yourself.
+   The script runs `mermaid-ascii -f - -p 0 -x 4 -y 2 --max-width W`,
+   W being the width of the terminal Claude Code runs in, less 4 for the
+   indent of the response, or 100 when the script finds no terminal.
+   Arguments given to it are added after these and override them. In a
+   `graph` it first turns the spaces inside edge labels (`-->|...|`)
+   into U+2003 EM SPACE: mermaid-ascii draws the edge line over ASCII
+   spaces and cuts a label centred on it (`valid│token`). So write
+   labels with plain spaces, and never type U+2003 or an escape for it
+   yourself.
 3. Check the drawing against the source: every node and edge is there,
    no Mermaid syntax shows up as a node label, and no label runs over a
-   line. The tool exits with 0 on unsupported input and draws the bad
-   text as a node, so the exit code proves nothing. On a bad result fix
-   the source and render again.
+   line. Unsupported lines inside a diagram exit with 0 and are drawn as
+   nodes, so the exit code proves nothing; only an unknown diagram type
+   exits with 1. On a bad result fix the source and render again.
+
+   A line before the drawing may speak of the width. `note: graph
+   exceeded --max-width ...; used compact spacing` means the graph fits
+   after all. `warning: ... could not fit --max-width` means it is wider
+   than the terminal: turn `LR` into `TD`, or split the diagram. Neither
+   line goes into the response.
 4. Copy the output into the response in a ```` ```text ```` block,
    character for character. Do not realign, shorten or translate it;
    to change the picture, change the source and render again.
 
 ## Form
 
-- Prefer `graph TD`; `LR` outgrows the terminal width quickly. When a
-  graph is wide anyway, add `--max-width auto`.
+- Prefer `graph TD`; `LR` outgrows the terminal width quickly.
 - At most about 12 nodes; split a larger picture into several, or keep
   only the part the answer is about.
-- Keep the graph a tree: one parent per node, at most two levels of
-  branching. Deeper branching, or an edge from one branch into another
-  branch's column, breaks the layout: labels land across lines, arrows
-  enter boxes from the side, a line runs through a label. Neither
-  shorter labels nor `LR` fix that; draw the same content as a chain,
-  or split it into two diagrams.
+- Branches may join again: fan-in (`A & B --> C`) and a diamond (`A`
+  to `B` and `C`, both to `D`) are drawn cleanly. Keep branching to two
+  levels, though. A third level puts a child under the neighbouring
+  branch's node, where it seems to belong to that node, and with labels
+  the layout breaks: labels land across lines, arrows enter boxes from
+  the side, a line runs through a label. Neither shorter labels nor
+  `LR` fix that; draw the same content as a chain, or split it into two
+  diagrams.
+- A state machine is a `graph TD` with the event on each edge
+  (`I -->|start| R`); `stateDiagram` is not supported. Keep it to one
+  edge going back up the graph: all such edges run in one column on the
+  right and merge there, so with two of them the picture shows a
+  transition that is not in the source. Name the other back edges in
+  the prose.
 - Short labels, in the language of the response. Cyrillic is laid out
   correctly.
 - Short edge labels, in `graph` and in `sequenceDiagram` alike: a long
@@ -63,20 +79,30 @@ into the response unchanged.
 
 ## Options
 
-`render.sh` sets `-f -`, `-p 0`, `-x 4` and `-y 2`; pass others after it.
+`render.sh` sets `-f -`, `-p 0`, `-x 4`, `-y 2` and `--max-width`; pass
+others after it, or one of these to override it.
 
 | Flag | Meaning |
 |---|---|
 | `-f -` | read the source from stdin (`-f FILE` reads a file) |
 | `-p N` | padding between text and border, default 1 |
 | `-x N`, `-y N` | horizontal and vertical space between nodes, default 5 |
-| `--max-width N\|auto` | maximum width in terminal columns |
+| `--max-width N` | maximum width in terminal columns: the spacing shrinks to fit, the boxes do not |
 | `-a`, `--ascii` | plain ASCII instead of box-drawing characters |
+
+`--max-width auto` fails here: it needs stdout to be a terminal, and the
+Bash tool gives its commands none.
 
 ## Supported syntax
 
 Checked against the installed mermaid-ascii on Dec 8, 2026; anything not
 listed here is unverified, render it and look before using it.
+
+mermaid-ascii knows two diagram types, named by the first line of the
+source: `graph` (`flowchart` is the same) and `sequenceDiagram`. For any
+other first line, such as `stateDiagram-v2` or `classDiagram`, it draws
+nothing: it prints an `unsupported graph type` error and exits with 1.
+Draw such content as a `graph`.
 
 ### `graph` / `flowchart`
 

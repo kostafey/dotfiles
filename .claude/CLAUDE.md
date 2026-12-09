@@ -17,3 +17,11 @@ connect to it with `M-x ejc-connect` in Emacs.
 
 Commands expected to print more than ~50 lines (test suites, builds, log
 scans, large diffs) go through `pi-delegate`: see the `local-delegate` skill.
+
+## Diagrams
+
+When part of an answer is a flow, a call sequence, a state machine, or
+dependencies between modules or services with more than two or three steps,
+show it as a diagram made with the `ascii-diagram` skill, next to the prose.
+Never draw boxes and arrows by hand. Skip it for short answers and for
+anything a list or a table shows as well.
