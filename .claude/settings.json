@@ -48,5 +48,6 @@
   },
   "autoUpdatesChannel": "stable",
   "theme": "custom:organic-green",
-  "switchModelsOnFlag": false
+  "switchModelsOnFlag": false,
+  "wheelScrollAccelerationEnabled": false
 }
