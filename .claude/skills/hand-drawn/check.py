@@ -127,6 +127,10 @@ class Grid:
         return self.at(r, c) is not None and self.covered(r, c)
 
 
+def near_side(grid, r, c):
+    return any(grid.at(r, cc) in VERT | CORNER for cc in (c, c - 1, c + 1))
+
+
 def top_edges(grid):
     """-> (row, left, right) of every run that can open a box."""
     found = []
@@ -141,10 +145,12 @@ def top_edges(grid):
                 end += 1
             while end > c and line[end] not in CORNER:
                 end -= 1
+            # A side a column off still opens the box, so that check_boxes
+            # reports the drift instead of passing over it.
             if (end - c >= 2
                     and any(line[i] in HORZ for i in range(c, end + 1))
-                    and grid.at(r + 1, c) in VERT | CORNER
-                    and grid.at(r + 1, end) in VERT | CORNER):
+                    and near_side(grid, r + 1, c)
+                    and near_side(grid, r + 1, end)):
                 found.append((r, c, end))
             c = max(end, c) + 1
     return found
@@ -159,8 +165,9 @@ def nearest(grid, r, c, chars, reach=3):
 
 
 def check_boxes(grid):
-    """-> (problems, cells of every box: border and inside)."""
-    problems, inside, sides = [], set(), set()
+    """-> (problems, cells the line check skips: the border of every box,
+    and the inside of a box that holds no other box)."""
+    problems, boxes, sides = [], [], set()
     for top, left, right in top_edges(grid):
         if (top, left) in sides or (top, right) in sides:
             continue    # a line between two boxes, from border to border
@@ -176,6 +183,9 @@ def check_boxes(grid):
             bad = [(side, col, ch) for side, col, ch in
                    (("left", left, a), ("right", right, b))
                    if ch not in VERT | CORNER]
+            if bad and all(ch in DOWN for _, _, ch in bad):
+                status = "fork"     # a line that splits in two: `+--+--+`
+                break               # over `|  |`, then `v  v`
             if bad:
                 for side, col, ch in bad:
                     hint = nearest(grid, r, col, VERT)
@@ -193,10 +203,22 @@ def check_boxes(grid):
                 f"line {top + 1}, columns {left + 1}-{right + 1}: the box "
                 f"opened here is never closed")
         elif status == "closed":
-            inside |= {(rr, cc) for rr in range(top, r + 1)
-                       for cc in range(left, right + 1)}
+            boxes.append((top, left, r, right))
             sides |= {(rr, cc) for rr in range(top + 1, r)
                       for cc in (left, right)}
+    # The inside of a group (a box around boxes) holds the lines between
+    # them, which the line check must see.
+    inside = set()
+    for box in boxes:
+        t, l, b, rt = box
+        group = any(o != box and t <= o[0] and o[2] <= b and l <= o[1]
+                    and o[3] <= rt for o in boxes)
+        if group:
+            inside |= {(rr, cc) for rr in (t, b) for cc in range(l, rt + 1)}
+            inside |= {(rr, cc) for rr in range(t, b + 1) for cc in (l, rt)}
+        else:
+            inside |= {(rr, cc) for rr in range(t, b + 1)
+                       for cc in range(l, rt + 1)}
     return problems, inside
 
 
