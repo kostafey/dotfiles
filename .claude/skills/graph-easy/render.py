@@ -382,7 +382,7 @@ def lint(g):
     if not g.nodes:
         raise Rejected("the graph has no nodes")
     for n in g.nodes.values():
-        if "invis" in n.attrs.get("style", "").split(","):
+        if "invis" in [s.strip() for s in n.attrs.get("style", "").split(",")]:
             raise Rejected(
                 f"line {n.line}: node {n.id} has style=invis: graph-easy "
                 f"hides it, and edges to it point at nothing; leave it out")
@@ -623,9 +623,26 @@ def graph_easy(cmd, source):
     drawing = trim(run.stdout)
     if run.returncode == 0:
         return 0, drawing, run.stderr
-    if "did not finish in time" in run.stderr or run.returncode != 255:
-        return 2, drawing, run.stderr  # gave up on the layout, or crashed
+    if "did not finish in time" in run.stderr:
+        return 2, drawing, run.stderr  # gave up on the layout
+    # A Perl die exits with $! when it is set, 25 (ENOTTY) on Windows, and
+    # with 255 only otherwise: the code cannot tell a source graph-easy
+    # does not read from a crash, so ask it to parse the source alone.
+    if readable(source, env):
+        return 2, drawing, run.stderr  # crashed
     return 1, drawing, run.stderr      # could not read the source
+
+
+def readable(source, env):
+    """Whether graph-easy reads the source: --parse, with no layout."""
+    try:
+        run = subprocess.run(
+            graph_easy_command() + ["--from=graphviz", "--parse"],
+            input=source, capture_output=True, encoding="utf-8",
+            timeout=RENDER_TIMEOUT, env=env)
+    except (OSError, subprocess.TimeoutExpired):
+        return True
+    return run.returncode == 0
 
 
 def main(args):

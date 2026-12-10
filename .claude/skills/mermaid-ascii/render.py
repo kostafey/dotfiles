@@ -13,10 +13,12 @@ mermaid-ascii runs with `-f - -p 0 -x 4 -y 2`. Extra arguments go after
 these and override them, e.g. --ascii. Its own exit code (1 for an
 invalid line, 2 for a panic) is passed on.
 
-After rendering, exit 4 when a text of the source is not in the drawing
-(a line ran through it, or it was lost): a participant, a message, a
-note or a block label; an entity, a relationship label or an attribute
-name. The drawing is still printed, for diagnosis.
+After rendering, exit 4 when a text of the source is in the drawing
+fewer times than the source has it (a line ran through it, or it was
+lost): a participant, a message, a note or a block label; an entity, a
+relationship label or an attribute name. Counting, not a mere search,
+finds `id` lost next to `user_id`. The drawing is still printed, for
+diagnosis.
 
 mermaid-ascii's --max-width shapes a graph only: neither type here
 shrinks, nor says that it did not fit. So render.py warns when the
@@ -60,8 +62,8 @@ def warn(msg):
 SEQ_PARTICIPANT = re.compile(r"^(?:participant|actor)\s+(\S+)(?:\s+as\s+(.+))?$")
 SEQ_MESSAGE = re.compile(r"^([^:]+?)\s*(?:-->>|->>|-->|->|--x|-x|--\)|-\))"
                          r"\s*([^:]+?)\s*:\s*(.+)$")
-SEQ_TEXT = re.compile(r"^(?:Note\s+(?:over|left of|right of)\s+[^:]+:|"
-                      r"loop|alt|else|opt|par|and|critical|break)\s+(.+)$")
+SEQ_TEXT = re.compile(r"^(?:Note\s+(?:over|left of|right of)\s+[^:]+:\s*|"
+                      r"(?:loop|alt|else|opt|par|and|critical|break)\s+)(.+)$")
 
 
 ER_REL_OP = re.compile(r"[-.]{2}")
@@ -72,8 +74,9 @@ ER_ENTITY = re.compile(r'^' + ER_NAME + r'\s*(\{.*)?$')
 
 
 def parse_er(lines):
-    """-> texts the drawing must hold: entity names (aliases resolved),
-    relationship labels and attribute names."""
+    """-> texts the drawing must hold, each as often as it is drawn: every
+    entity name once (aliases resolved), relationship labels and attribute
+    names."""
     alias, entities, texts, in_block = {}, [], [], False
     for lineno, raw in lines:
         line = raw.strip()
@@ -112,15 +115,29 @@ def parse_er(lines):
         if m:
             entities.append(m.group(1) or m.group(2))
             in_block = bool(m.group(3)) and "}" not in m.group(3)
-    return [alias.get(e, e) for e in entities] + texts
+    return list(dict.fromkeys(alias.get(e, e) for e in entities)) + texts
 
 
 def check_texts(drawing, texts):
-    return [repr(t) for t in dict.fromkeys(texts) if t and t not in drawing]
-
-
-def check_sequence(drawing, lines):
+    """-> each text the drawing holds fewer times than the texts do: one
+    that is part of another (`id` of `user_id`, `ORDER` of `ORDER_ITEM`)
+    must still be there on its own."""
     missing = []
+    for t in dict.fromkeys(texts):
+        if not t:
+            continue
+        need = sum(s.count(t) for s in texts)
+        have = drawing.count(t)
+        if have < need:
+            missing.append(repr(t) if need == 1
+                           else f"{t!r}, drawn {have} of {need} times")
+    return missing
+
+
+def sequence_texts(lines):
+    """-> texts the drawing must hold: participants, messages, notes and
+    block labels."""
+    out = []
     for _, raw in lines:
         line = raw.strip()
         m = SEQ_PARTICIPANT.match(line)
@@ -131,9 +148,8 @@ def check_sequence(drawing, lines):
         m = SEQ_TEXT.match(line)
         if m:
             texts = [m.group(1)]
-        missing += [repr(t.strip()) for t in texts
-                    if t.strip() and t.strip() not in drawing]
-    return missing
+        out += [t.strip() for t in texts if t.strip()]
+    return out
 
 
 # ---------------------------------------------------------------- helpers
@@ -247,8 +263,8 @@ def main(args):
             print(drawing)
         return run.returncode
 
-    missing = (check_sequence(drawing, lines[1:]) if kind == "sequence"
-               else check_texts(drawing, er_texts))
+    missing = check_texts(drawing, sequence_texts(lines[1:])
+                          if kind == "sequence" else er_texts)
     if missing:
         warn("check failed, the drawing is wrong; do not use it. Missing "
              "or cut by a line: " + "; ".join(missing) + ". Simplify the "
