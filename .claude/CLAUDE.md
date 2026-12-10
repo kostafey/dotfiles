@@ -28,11 +28,10 @@ as well.
 
 Draw it with a skill:
 
-- `graph-easy` - flows, state machines, dependencies.
-- `mermaid-ascii` - call sequences, tables and their relations.
-- `hand-drawn` - when the layout of the two above would lose what the
-  diagram is about: groups side by side, a side input or a side branch next
-  to a main chain, notes along lifelines, a schema split into more than two
-  ER diagrams.
+- `graph-easy` - state machines, dependencies, flows with cycles or back
+  edges: where the point is in the edges.
+- `hand-drawn` - architecture and documentation diagrams, call sequences:
+  where the point is in the placement.
+- `mermaid-ascii` - database tables and their relations.
 
 Never show a hand-drawn diagram that its `check.py` has not passed.

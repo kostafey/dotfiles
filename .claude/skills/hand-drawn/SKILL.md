@@ -1,6 +1,6 @@
 ---
 name: hand-drawn
-description: Draw a diagram in the response by hand, as text typed character by character, and check it with this skill's check.py before it is shown. Use instead of graph-easy or mermaid-ascii when their layout would lose what the diagram is about - groups side by side (two hosts, two providers), a side input or a side branch next to a main chain, notes along the lifelines of a sequence, a schema that would split into more than two ER diagrams; also when the user asks for a hand-drawn diagram or invokes /hand-drawn. Otherwise flows, state machines and dependencies go to graph-easy, call sequences and tables to mermaid-ascii.
+description: Draw a diagram in the response by hand, as text typed character by character, and check it with this skill's check.py before it is shown. Use when the point of a part of the answer is in where things stand - an architecture or documentation diagram (hosts, services, request paths, pipelines, groups side by side, a side input next to a chain) or a call sequence between participants - that boxes and arrows show better than prose; also when the user asks for a diagram, a scheme or a picture of how something works, or invokes /hand-drawn. State machines, dependencies and flows with cycles or back edges go to graph-easy; database tables to mermaid-ascii.
 ---
 
 # Diagram drawn by hand
@@ -14,18 +14,20 @@ drawn by hand is shown before it passes.
 
 ## When
 
-The renderer skills come first. Draw by hand when a render, or the
-shape of the structure itself, shows that the layout would lose the
-point of the diagram:
+Draw by hand when the point of the diagram is in where things stand:
 
-- groups side by side: two hosts, two providers, client and server;
-- a side input or a side branch next to a main chain (a rate source
-  feeding one step, a cache beside an object), where graph-easy either
-  widens the drawing past the terminal or reorders the chain;
-- notes along the lifelines of a sequence (`|-- parse`), which
-  mermaid-ascii turns into four-line self-messages;
-- tables whose relations cross on one mermaid-ascii drawing and would
-  split into more than two.
+- architecture and documentation diagrams: hosts, services, request
+  paths, pipelines; groups side by side (two hosts, two providers,
+  client and server); a side input or a side branch next to a main
+  chain (a rate source feeding one step, a cache beside an object),
+  which graph-easy either widens past the terminal or reorders;
+- call sequences between participants, with notes along the lifelines
+  (`|-- parse`), which mermaid-ascii turns into four-line self-messages.
+
+A graph whose point is in its edges - a state machine, dependencies, a
+flow with cycles or back edges - goes to graph-easy: routing those edges
+around the boxes is where a hand layout fails, and `check.py` does not
+see a wrong route. Database tables go to mermaid-ascii.
 
 ## Steps
 

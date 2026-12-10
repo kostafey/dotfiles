@@ -1,13 +1,15 @@
 ---
 name: graph-easy
-description: Draw a flowchart in the response as text: write it in Graphviz DOT and have the graph-easy CLI (Perl Graph::Easy) lay it out as Unicode box art. Use when a part of the answer is a flow, a state machine, module or service dependencies, or a request path that boxes and arrows show better than prose; also when the user asks for a diagram, a scheme or a picture of how something works, or invokes /graph-easy. Call sequences between participants and database tables go to the mermaid-ascii skill. Not for tables, plain lists or directory trees.
+description: Draw a graph whose point is in its edges in the response as text: write it in Graphviz DOT and have the graph-easy CLI (Perl Graph::Easy) lay it out as Unicode box art. Use when a part of the answer is a state machine, module or service dependencies, or a flow with cycles or back edges that boxes and arrows show better than prose; also when the user asks for a state diagram or a dependency graph, or invokes /graph-easy. Architecture and documentation diagrams and call sequences go to the hand-drawn skill, database tables to the mermaid-ascii skill. Not for tables, plain lists or directory trees.
 ---
 
 # Graph::Easy diagram from DOT
 
-Layout by hand drifts: boxes misalign and arrows miss them. Write the
-graph in Graphviz DOT, let `render.py` lay it out with `graph-easy` and
-check the result, then put its output into the response unchanged.
+A graph whose point is in its edges is where a hand layout fails: a
+back edge routed around the boxes, a cycle, lines crossing between
+branches. Write the graph in Graphviz DOT, let `render.py` lay it out
+with `graph-easy` and check the result, then put its output into the
+response unchanged.
 
 graph-easy reads DOT into a model of its own and lays it out itself, not
 with Graphviz. So only part of DOT reaches the picture: write the DOT
@@ -154,8 +156,9 @@ here is unverified, render it and look before using it.
 
 ### Not supported
 
-Sequence diagrams, with participants and lifelines, and tables with
-their relations: draw them with the mermaid-ascii skill.
+Sequence diagrams, with participants and lifelines: draw them with the
+hand-drawn skill. Tables with their relations: with the mermaid-ascii
+skill.
 
 ## Examples
 

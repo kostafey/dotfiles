@@ -1,17 +1,20 @@
 ---
 name: mermaid-ascii
-description: Draw a call sequence or database tables in the response as text, rendered from a Mermaid sequenceDiagram or erDiagram by the mermaid-ascii CLI. Use when a part of the answer is a sequence of calls or messages between participants (services, processes, functions), or tables and their relations, that boxes and arrows show better than prose; also when the user asks for a sequence or ER diagram, or invokes /mermaid-ascii. Flows, state machines and dependencies go to the graph-easy skill. Not for tables, plain lists or directory trees.
+description: Draw database tables and their relations in the response as text, rendered from a Mermaid erDiagram by the mermaid-ascii CLI. Use when a part of the answer is a database schema - tables, their columns and the relations between them - that boxes and lines show better than prose; also when the user asks for an ER diagram or a Mermaid sequence diagram, or invokes /mermaid-ascii. Other call sequences go to the hand-drawn skill; state machines, dependencies and flows to the graph-easy skill. Not for a table of values, plain lists or directory trees.
 ---
 
-# Sequence and ER diagrams with mermaid-ascii
+# Database tables with mermaid-ascii
 
 Layout by hand drifts: boxes misalign and arrows miss them. Write the
 diagram in Mermaid, let `render.py` lay it out with `mermaid-ascii` and
 check the result, then put its output into the response unchanged.
 
-`render.py` draws a `sequenceDiagram`, for calls between participants,
-and an `erDiagram`, for tables and their relations. A flowchart, a state
-machine or dependencies are drawn by the graph-easy skill.
+`render.py` draws an `erDiagram`, for database tables and their
+relations. It also draws a `sequenceDiagram`, but use it only when the
+user asks for a Mermaid sequence diagram: a call sequence otherwise goes
+to the hand-drawn skill, which keeps it compact and can note along the
+lifelines. A flowchart, a state machine or dependencies are drawn by the
+graph-easy skill.
 
 ## Steps
 
