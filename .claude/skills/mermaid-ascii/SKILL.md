@@ -1,6 +1,6 @@
 ---
 name: mermaid-ascii
-description: Draw a graph whose point is in its edges, or database tables, in the response as text, rendered by the mermaid-ascii CLI (a fork with Graph::Easy's layout) - the graph written in Graphviz DOT, the tables as a Mermaid erDiagram. Use when a part of the answer is a state machine, module or service dependencies, a flow with cycles or back edges, or a database schema with its relations, that boxes and arrows show better than prose; also when the user asks for a state diagram, a dependency graph, an ER diagram or a Mermaid sequence diagram, or invokes /mermaid-ascii. Architecture and documentation diagrams and other call sequences go to the hand-drawn skill. Not for a table of values, plain lists or directory trees.
+description: Draw a graph whose point is in its edges, or database tables, in the response as text, rendered by the mermaid-ascii CLI (a fork with Graph::Easy's layout) - the graph written in Graph::Easy's notation or in Graphviz DOT, the tables as a Mermaid erDiagram. Use when a part of the answer is a state machine, module or service dependencies, a flow with cycles or back edges, or a database schema with its relations, that boxes and arrows show better than prose; also when the user asks for a state diagram, a dependency graph, an ER diagram or a Mermaid sequence diagram, or invokes /mermaid-ascii. Architecture and documentation diagrams and other call sequences go to the hand-drawn skill. Not for a table of values, plain lists or directory trees.
 ---
 
 # Diagrams with mermaid-ascii
@@ -15,8 +15,13 @@ then put its output into the response unchanged.
 Perl's Graph::Easy: it places nodes and routes edges itself, checks its
 own drawing, and never drops an edge or a label without saying so.
 
-- A state machine, dependencies, a flow: a **Graphviz DOT** graph, within
-  the subset under "DOT as mermaid-ascii draws it".
+- A state machine, dependencies, a flow: a graph, in one of two
+  notations (see "Choosing the notation"):
+  - **Graph::Easy's notation**, where a node is its text and an edge
+    carries its label inline, `[ Idle ] -- start --> [ Running ]`: the
+    shorter source for a state machine or a flow;
+  - **Graphviz DOT**, within the subset under "DOT as mermaid-ascii
+    draws it": short ids with long labels, and placement hints.
 - Database tables and their relations: a Mermaid **`erDiagram`**.
 - A Mermaid **`sequenceDiagram`** only when the user asks for one: a call
   sequence otherwise goes to the hand-drawn skill, which keeps it
@@ -86,11 +91,15 @@ own drawing, and never drops an edge or a label without saying so.
   side by side, say so with `{ rank=same; b; c }` (see "Placement
   hints"); otherwise let the edges carry the meaning, and do not refer
   to "the box on the left".
-- Leave `rankdir` out: top to bottom is the default and fits the
-  terminal. A side-by-side chain (`rankdir=LR`) that is too wide is laid
-  out top to bottom anyway, with an `info: width-step`.
-- Short ids, with the text in `label`; short labels, in the language of
-  the response. Cyrillic is laid out correctly, in ids and labels alike.
+- In DOT, leave `rankdir` out: top to bottom is the default and fits the
+  terminal. In Graph::Easy's notation the default is left to right
+  (`flow: east`), which suits a chain of three or four nodes; for a
+  longer one, or long labels, start with `graph { flow: south; }`. A
+  side-by-side chain that is too wide is laid out top to bottom anyway,
+  with an `info: width-step`.
+- In DOT, short ids with the text in `label`; in Graph::Easy's notation
+  the text is the name. Short labels, in the language of the response.
+  Cyrillic is laid out correctly, in ids, names and labels alike.
 - Short edge labels: put the detail into the node, or into the prose
   around the diagram. A long label on a horizontal edge widens
   everything around it.
@@ -101,8 +110,12 @@ own drawing, and never drops an edge or a label without saying so.
 ## Options
 
 `render.py` runs `mermaid-ascii -f - --diagnostics json --max-width W`,
-for a graph with `--layout easy --verify --partial`, for an erDiagram or
-a sequenceDiagram with `-p 0 -x 4 -y 2`. Arguments given to `render.py`
+for a graph with `--layout easy --verify --partial --from SYNTAX` (the
+syntax told by the first line: `graph-easy` for `[`, `(`, a class
+selector such as `node {`, or `graph {` holding `name: value`; `dot`
+for `digraph`, `strict` and other `graph {`; `mermaid` for `graph TD`
+and `flowchart`), for an erDiagram or a sequenceDiagram with `-p 0 -x 4
+-y 2`. Arguments given to `render.py`
 are added after these and override them, e.g. `--ascii`. W is the width
 of the terminal Claude Code runs in less 4 for the indent of the
 response, or 100 when there is none; `--max-width N` sets W. A graph is
@@ -128,7 +141,8 @@ unverified, render it and look before using it.
 - Every node is a box, whatever its `shape`.
 - Edges: `style=dashed` and `dotted` (`┄`, `┆`), `bold` or `penwidth`
   above 1 (`━`, `┃`); `dir=both`, `back`, `none`; `arrowhead=none`;
-  `arrowhead=dot` or `odot` (`●`); any other head is an arrow (`►`).
+  `arrowhead=dot` or `odot` (`●`), `tee` (`✕`); any other head is an
+  arrow (`►`).
 - `subgraph cluster_x { label="Backend"; ... }` draws a frame with the
   label on its top line, holding exactly its nodes; without a label, a
   frame without a title. Clusters nest. A node belongs to the cluster it
@@ -148,7 +162,9 @@ unverified, render it and look before using it.
   drawn; between two nodes of one `rank=same` set it puts them side by
   side.
 - `a -> b [constraint=false]`: the edge takes no part in ranking, and is
-  drawn.
+  drawn. Give it to an edge that goes back up, such as a result fed back
+  to an input: otherwise it ranks its head below its tail and drags an
+  input to the bottom.
 - A hint that cannot be kept is a `warning: hint-ignored` with its line;
   the drawing is made without it.
 
@@ -170,6 +186,88 @@ Each with a fix on stderr:
   lines, or as separate nodes.
 - `--` in a `digraph`, `->` in a `graph`; unclosed braces, brackets,
   quotes or comments.
+
+## Graph::Easy's notation as mermaid-ascii reads it
+
+Checked against the fork on Dec 13, 2026, which reads this notation as
+Graph::Easy 0.76 does (compared file by file with Graph::Easy's own
+reading of its test files).
+
+### Drawn
+
+- A node is `[ text ]`: its name is its label, so a node mentioned again
+  is the same node. Blanks around the text do not count; `\n` breaks the
+  line; `[ a ] { label: Other text; }` shows other text.
+- Edges: `-->` (or `->`) solid, `==>` bold (`━`), `..>`, `- >`, `~~>` and
+  `.->` dotted (`┄`), `<-->` both ways, `--` without heads.
+- A label goes between the same pattern on both sides, with blanks:
+  `-- text -->`, `== text ==>`, `.. text ..>`. A `label` in the edge's
+  attributes is over it.
+- Chains `[ a ] --> [ b ] --> [ c ]`; lists: `[ a ], [ b ] --> [ c ]`
+  is an edge from each, `[ a ] --> [ b ], [ c ]` one to each. A line
+  that starts with an edge goes on from the last node of the one
+  before.
+- Edge attributes stand between the edge and its node:
+  `[ a ] -> { style: dashed; } [ b ]`. `style`: `dotted`, `dashed`,
+  `dot-dash`, `wave` (dotted), `bold`, `broad`, `wide`, `double` (bold),
+  `invisible`; `arrowstyle: none` (no heads); `arrowshape: dot` (`●`) or
+  `x` (`✕`); `label`.
+- Groups: `( Backend [ api ] --> [ worker ] )` draws a frame titled
+  Backend holding exactly its nodes; groups nest; `( [ a ] [ b ] )` is a
+  frame without a title; `( G ... ) { label: Other; }` retitles it. A
+  node mentioned in a group is in it; mentioned in two, it is in the
+  last.
+- The graph: `graph { flow: south; label: Title; }`. `flow` is `east`
+  (the default, left to right), `south`, `west` or `north` (also
+  `right`, `down`, `left`, `up`); the label is a title above.
+- Classes: `node { ... }`, `edge { ... }`, `group { ... }` for every one
+  of a kind; `edge.async { style: dashed; }` for an edge with
+  `{ class: async; }`, `.async` for any kind.
+- `#` starts a comment, to the end of the line. A backslash escapes `[`,
+  `]`, `{`, `}`, `(`, `)`, `|` and `#` in a name: `[ char\[\] ]`.
+
+### Placement hints
+
+- `rank: same` on a list puts its nodes on one rank:
+  `[ a ], [ b ] { rank: same; }`; nodes with one number, `{ rank: 2; }`,
+  share a rank too.
+- `{ style: invisible; }`: the edge counts for placement and is not
+  drawn.
+- There is no `constraint=false` and no side-by-side pair: when a back
+  edge drags a node out of place, or two nodes must stand side by side,
+  write the graph in DOT.
+
+### Ignored
+
+`origin` and `offset` (a node placed by hand), `start` and `end` (the
+side an edge leaves from), a `flow` on a node or an edge, shapes,
+colours, borders, fonts: each name once, as an
+`info: ignored-attribute`. An anonymous node `[ ]` is an empty box, with
+an `info: anonymous-node`.
+
+### Not read (exit 1)
+
+Each with a fix on stderr:
+
+- A node of several cells, `[ a | b ]`: write separate nodes, or `\|` for
+  a bar in the name.
+- An edge to or from a group, `( G ... ) --> [ x ]`: draw it to or from a
+  node in the group.
+- An edge written otherwise, such as `--x-->` or a label without blanks:
+  `-- x -->`.
+- An unclosed `[` or `{`, a `)` that closes no group, an attribute
+  without a colon.
+
+### Choosing the notation
+
+- Graph::Easy's notation when the nodes are their text and the edges
+  carry short labels: a state machine, a flow, a pipeline. A labelled
+  transition is one line, with no declarations.
+- DOT when the ids are short and the labels long, when the placement
+  needs `constraint=false` or two nodes side by side, or when the user
+  gives DOT.
+- Either draws the same: groups are clusters, `rank: same` is
+  `rank=same`, edge styles and heads match.
 
 ## Mermaid
 
@@ -225,13 +323,24 @@ long one runs past the arrow.
 ### Other types
 
 `render.py` rejects `stateDiagram-v2`, `classDiagram` and any other type
-(exit 3): write a state machine or a dependency graph in DOT. A Mermaid
-`graph`/`flowchart` given by the user is drawn by the same layout as
-DOT; write new graphs in DOT.
+(exit 3): write a state machine or a dependency graph as a graph, in
+Graph::Easy's notation or in DOT. A Mermaid `graph`/`flowchart` given by
+the user is drawn by the same layout; write new graphs in Graph::Easy's
+notation or in DOT.
 
 ## Examples
 
-A state machine, with every transition back up drawn where it belongs:
+A state machine in Graph::Easy's notation, with every transition back
+drawn where it belongs:
+
+```bash
+<skill-dir>/render.py <<'EOF'
+[ Idle ] -- start --> [ Running ] -- pause --> [ Paused ]
+[ Paused ] -- resume --> [ Running ] -- stop --> [ Idle ]
+EOF
+```
+
+The same in DOT:
 
 ```bash
 <skill-dir>/render.py <<'EOF'
@@ -241,6 +350,17 @@ digraph {
   Paused -> Running [label="resume"];
   Running -> Idle [label="stop"];
 }
+EOF
+```
+
+A flow top to bottom, with a group, in Graph::Easy's notation:
+
+```bash
+<skill-dir>/render.py <<'EOF'
+graph { flow: south; }
+[ Новый ] -- оплата --> [ Оплачен ] == отгрузка ==> [ Отправлен ]
+[ Оплачен ] .. отмена ..> [ Отменён ]
+( Склад [ Отправлен ] --> [ Доставлен ] )
 EOF
 ```
 
@@ -299,8 +419,8 @@ EOF
 
 ## Source and drawing
 
-`render.py` keeps the source (`.dot` or `.mmd`) and the drawing (`.txt`)
-of each diagram it drew in
+`render.py` keeps the source (`.ge`, `.dot` or `.mmd`) and the drawing
+(`.txt`) of each diagram it drew in
 `${XDG_CACHE_HOME:-~/.cache}/mermaid-ascii/<session>/`, the last 50 per
 session, and prints the source's path as `source:`, followed by
 `drawn by` and the version of the mermaid-ascii that drew it, as
@@ -310,9 +430,10 @@ source, render it as it is.
 
 ## When mermaid-ascii is missing
 
-If `render.py` reports `mermaid-ascii: command not found` (exit 127), or
-that the installed one is upstream's (`unknown flag: --diagnostics`), say
-so and give the install command of the fork; do not draw the diagram by
+If `render.py` reports `mermaid-ascii: command not found` (exit 127),
+that the installed one is upstream's (`unknown flag: --diagnostics`), or
+that it is older than Graph::Easy's notation, say so and give the
+install command of the fork; do not draw the diagram by
 hand instead. Every push to the fork's `gridlayout` branch is built into
 the release `gridlayout-latest`, so this fetches its current binary into
 `~/.local/bin`, which must be on `PATH`:

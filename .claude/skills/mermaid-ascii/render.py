@@ -4,9 +4,11 @@ layout, and report what it found.
 
     render.py [MERMAID-ASCII-ARGS...] < diagram
 
-The source is a Graphviz DOT graph (also a Mermaid flowchart), or a Mermaid
-erDiagram or sequenceDiagram. Any other type, such as stateDiagram-v2 or
-classDiagram, is exit 3: write it as a DOT graph.
+The source is a graph, in Graphviz DOT or in Graph::Easy's notation (also a
+Mermaid flowchart), or a Mermaid erDiagram or sequenceDiagram. Any other
+type, such as stateDiagram-v2 or classDiagram, is exit 3: write it as a
+graph. The syntax of a graph is told by its first line, as mermaid-ascii
+tells it, and passed to it as --from.
 
 A graph is laid out by the easy layout, which checks itself: it reports an
 edge or a label it could not draw (exit 4), a source it cannot read with
@@ -32,7 +34,7 @@ Claude Code process. `--max-width N` sets W. A drawing of exit 4 is
 printed too, for diagnosis.
 
 The source and the drawing of each diagram drawn are saved to
-${XDG_CACHE_HOME:-~/.cache}/mermaid-ascii/<session>/<time>.{dot,mmd,txt},
+${XDG_CACHE_HOME:-~/.cache}/mermaid-ascii/<session>/<time>.{dot,ge,mmd,txt},
 the last 50 per Claude Code session: the source to edit and pass back, the
 drawing for the Stop hook check-copy.py, which compares it with the copy
 in the reply.
@@ -66,8 +68,9 @@ def warn(msg):
 MERMAID_DIRECTION = re.compile(r"^(?:TD|TB|BT|LR|RL)$", re.I)
 
 
-def first_line(source):
-    """The first line that is not blank, a comment or frontmatter."""
+def first_line_at(source):
+    """The first line that is not blank, a comment or frontmatter, and the
+    lines from it on."""
     lines = source.splitlines()
     i = 0
     while i < len(lines) and not lines[i].strip():
@@ -78,8 +81,8 @@ def first_line(source):
             i += 1
         i += 1
     in_comment = False
-    for line in lines[i:]:
-        line = line.strip()
+    for k, raw in enumerate(lines[i:], i):
+        line = raw.strip()
         if in_comment:
             if "*/" not in line:
                 continue
@@ -90,14 +93,35 @@ def first_line(source):
             continue
         if not line or line.startswith(("%%", "//", "#")):
             continue
-        return line
-    return ""
+        return line, lines[k:]
+    return "", []
+
+
+# A Graph::Easy class selector: "node {", "edge.red, .big {", "graph {".
+GE_SELECTOR = re.compile(
+    r"^(\.\w+|graph|(?:edge|group|node)(?:\.\w+)?)"
+    r"(?:\s*,\s*(?:\.\w+|graph|(?:edge|group|node)(?:\.\w+)?))*\s*\{")
 
 
 def kind_of(source):
-    """'dot', 'flowchart', 'er', 'sequence', or the first word of another
-    type."""
-    line = first_line(source)
+    """'dot', 'graph-easy', 'flowchart', 'er', 'sequence', or the first word
+    of another type. As mermaid-ascii's DetectSyntax: Graph::Easy's
+    notation starts with [ or ( or a class selector; "graph {" is
+    Graph::Easy's graph attributes when its block holds "name: value"
+    with no = and no edge, else DOT."""
+    line, rest = first_line_at(source)
+    if line.startswith(("[", "(")):
+        return "graph-easy"
+    text = "\n".join([line] + rest[1:])
+    m = GE_SELECTOR.match(text)
+    if m:
+        if m.group(1) != "graph":
+            return "graph-easy"
+        block = text.partition("{")[2].partition("}")[0]
+        if (":" in block and "=" not in block and "->" not in block
+                and "--" not in block):
+            return "graph-easy"
+        return "dot"
     words = line.replace("{", " { ").split()
     if not words:
         return ""
@@ -253,7 +277,7 @@ def save(source, drawing, suffix):
     drawings = sorted(folder.glob("*.txt"))
     for old in drawings[:-KEEP_PER_SESSION]:
         old.unlink(missing_ok=True)
-        for src in (".dot", ".mmd"):
+        for src in (".dot", ".ge", ".mmd"):
             old.with_suffix(src).unlink(missing_ok=True)
     cutoff = time.time() - SESSION_MAX_AGE_DAYS * 86400
     for other in root.iterdir():
@@ -317,17 +341,19 @@ def main(args):
     kind = kind_of(source)
     texts = None
     try:
-        if kind in ("dot", "flowchart"):
-            own = ["--layout", "easy", "--verify", "--partial"]
+        if kind in ("dot", "graph-easy", "flowchart"):
+            syntax = "mermaid" if kind == "flowchart" else kind
+            own = ["--layout", "easy", "--verify", "--partial",
+                   "--from", syntax]
         elif kind in ("er", "sequence"):
             own = ["-p", "0", "-x", "4", "-y", "2"]
             texts = (parse_er(body_lines(source)) if kind == "er"
                      else sequence_texts(body_lines(source)))
         else:
             raise Rejected(
-                f"render.py draws a DOT graph, an erDiagram or a "
-                f"sequenceDiagram, not {kind!r}; write a state machine, "
-                f"dependencies or a flow as a DOT graph")
+                f"render.py draws a graph in DOT or Graph::Easy's notation, "
+                f"an erDiagram or a sequenceDiagram, not {kind!r}; write a "
+                f"state machine, dependencies or a flow as a graph")
     except Rejected as e:
         warn(f"rejected, not rendered: {e}")
         return 3
@@ -347,6 +373,11 @@ def main(args):
         warn("render: the mermaid-ascii installed is upstream's, without the "
              "easy layout (unknown flag: --diagnostics); install the fork, "
              "see the skill")
+        return 127
+    if kind == "graph-easy" and "graph-easy" in run.stderr and "must be" in run.stderr:
+        warn("render: the mermaid-ascii installed is older than Graph::Easy's "
+             "notation (--from graph-easy); update it, see the skill, or "
+             "write the graph in DOT")
         return 127
     diags, version = report(run.stderr)
     drawing = run.stdout.rstrip("\n")
@@ -370,7 +401,7 @@ def main(args):
     if cols > width and not any(d.get("code") == "width" for d in diags):
         warn(f"warning: the drawing is {cols} columns wide, the terminal "
              f"{width}")
-    suffix = ".dot" if kind == "dot" else ".mmd"
+    suffix = {"dot": ".dot", "graph-easy": ".ge"}.get(kind, ".mmd")
     drawn_by = f"; drawn by mermaid-ascii {version}" if version else ""
     warn(f"source: {save(source, drawing, suffix)}{drawn_by}")
     print(drawing)
