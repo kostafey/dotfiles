@@ -16,10 +16,6 @@
     ]
   },
   "model": "opus",
-  "statusLine": {
-    "type": "command",
-    "command": "node ~/.claude/statusline.js"
-  },
   "hooks": {
     "Stop": [
       {
@@ -36,6 +32,10 @@
       }
     ]
   },
+  "statusLine": {
+    "type": "command",
+    "command": "node ~/.claude/statusline.js"
+  },
   "effortLevel": "xhigh",
   "modelSettings": {
     "claude-opus-5-5": {
@@ -45,5 +45,6 @@
   "autoUpdatesChannel": "stable",
   "theme": "custom:organic-green",
   "switchModelsOnFlag": false,
-  "wheelScrollAccelerationEnabled": false
+  "wheelScrollAccelerationEnabled": false,
+  "agentPushNotifEnabled": true
 }
