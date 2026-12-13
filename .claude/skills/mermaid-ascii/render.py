@@ -1,42 +1,46 @@
 #!/usr/bin/env python3
-"""Render the Mermaid sequenceDiagram or erDiagram on stdin with
-mermaid-ascii, checking it before and after.
+"""Render the diagram on stdin with mermaid-ascii, the fork with Graph::Easy's
+layout, and report what it found.
 
-    render.py [MERMAID-ASCII-ARGS...] < diagram.mmd
+    render.py [MERMAID-ASCII-ARGS...] < diagram
 
-Flowcharts, state machines and dependencies are drawn by the graph-easy
-skill: exit 3 for a `graph`, a `flowchart` or any other type. In an
-`erDiagram`, exit 3 also for an alias inside a relationship
-(`p["Name"] ||--o{ ...`), which is drawn with its brackets.
+The source is a Graphviz DOT graph (also a Mermaid flowchart), or a Mermaid
+erDiagram or sequenceDiagram. Any other type, such as stateDiagram-v2 or
+classDiagram, is exit 3: write it as a DOT graph.
 
-mermaid-ascii runs with `-f - -p 0 -x 4 -y 2`. Extra arguments go after
-these and override them, e.g. --ascii. Its own exit code (1 for an
-invalid line, 2 for a panic) is passed on.
+A graph is laid out by the easy layout, which checks itself: it reports an
+edge or a label it could not draw (exit 4), a source it cannot read with
+the line and what to write instead (exit 1), and with --verify, which
+render.py passes, a drawing its checker finds wrong (exit 2). It fits the
+width W itself, as far as it can, and warns when it cannot. render.py
+passes on its exit code and prints its diagnostics on stderr, one line
+each.
 
-After rendering, exit 4 when a text of the source is in the drawing
-fewer times than the source has it (a line ran through it, or it was
-lost): a participant, a message, a note or a block label; an entity, a
-relationship label or an attribute name. Counting, not a mere search,
-finds `id` lost next to `user_id`. The drawing is still printed, for
-diagnosis.
+An erDiagram or a sequenceDiagram is drawn as upstream mermaid-ascii draws
+it, which checks nothing; so render.py exits 4 when a text of the source
+is in the drawing fewer times than the source has it (a line ran through
+it, or it was lost): a participant, a message, a note or a block label; an
+entity, a relationship label or an attribute name. In an erDiagram, an
+alias inside a relationship (`p["Name"] ||--o{ ...`), which is drawn with
+its brackets, is exit 3. These run with `-p 0 -x 4 -y 2`.
 
-mermaid-ascii's --max-width shapes a graph only: neither type here
-shrinks, nor says that it did not fit. So render.py warns when the
-drawing is wider than W, the width of the terminal Claude Code runs in
-less 4 for the indent of the response, or 100 when there is none: the
-Bash tool gives its commands no terminal, and the width is read from the
-terminal of the Claude Code process. `--max-width N` sets W, and is not
-passed on.
+Extra arguments go after render.py's own and override them, e.g. --ascii.
+W is the width of the terminal Claude Code runs in less 4 for the indent
+of the response, or 100 when there is none: the Bash tool gives its
+commands no terminal, and the width is read from the terminal of the
+Claude Code process. `--max-width N` sets W. A drawing of exit 4 is
+printed too, for diagnosis.
 
-The source and the drawing of each checked diagram are saved to
-${XDG_CACHE_HOME:-~/.cache}/mermaid-ascii/<session>/<time>.{mmd,txt}, the
-last 50 per Claude Code session: the source to edit and pass back, the
+The source and the drawing of each diagram drawn are saved to
+${XDG_CACHE_HOME:-~/.cache}/mermaid-ascii/<session>/<time>.{dot,mmd,txt},
+the last 50 per Claude Code session: the source to edit and pass back, the
 drawing for the Stop hook check-copy.py, which compares it with the copy
 in the reply.
 
 Diagnostics go to stderr before the drawing, the drawing to stdout.
 """
 
+import json
 import os
 import re
 import subprocess
@@ -46,7 +50,7 @@ from pathlib import Path
 
 KEEP_PER_SESSION = 50
 SESSION_MAX_AGE_DAYS = 30
-RENDER_TIMEOUT = 30
+RENDER_TIMEOUT = 60          # for the whole mermaid-ascii process
 
 
 class Rejected(Exception):
@@ -57,7 +61,63 @@ def warn(msg):
     print(msg, file=sys.stderr)
 
 
-# ---------------------------------------------------------------- checks
+# ---------------------------------------------------------------- kind
+
+MERMAID_DIRECTION = re.compile(r"^(?:TD|TB|BT|LR|RL)$", re.I)
+
+
+def first_line(source):
+    """The first line that is not blank, a comment or frontmatter."""
+    lines = source.splitlines()
+    i = 0
+    while i < len(lines) and not lines[i].strip():
+        i += 1
+    if i < len(lines) and lines[i].strip() == "---":          # frontmatter
+        i += 1
+        while i < len(lines) and lines[i].strip() != "---":
+            i += 1
+        i += 1
+    in_comment = False
+    for line in lines[i:]:
+        line = line.strip()
+        if in_comment:
+            if "*/" not in line:
+                continue
+            in_comment, line = False, line.split("*/", 1)[1].strip()
+        line = re.sub(r"/\*.*?\*/", " ", line).strip()
+        if line.startswith("/*"):
+            in_comment = True
+            continue
+        if not line or line.startswith(("%%", "//", "#")):
+            continue
+        return line
+    return ""
+
+
+def kind_of(source):
+    """'dot', 'flowchart', 'er', 'sequence', or the first word of another
+    type."""
+    line = first_line(source)
+    words = line.replace("{", " { ").split()
+    if not words:
+        return ""
+    first = words[0].lower()
+    if first in ("strict", "digraph"):
+        return "dot"
+    if first == "graph":
+        if len(words) > 1 and not MERMAID_DIRECTION.match(words[1].rstrip(";")):
+            return "dot"
+        return "flowchart"
+    if words[0] == "flowchart":
+        return "flowchart"
+    if words[0].startswith("erDiagram"):
+        return "er"
+    if words[0].startswith("sequenceDiagram"):
+        return "sequence"
+    return words[0]
+
+
+# ---------------------------------------------------------------- texts
 
 SEQ_PARTICIPANT = re.compile(r"^(?:participant|actor)\s+(\S+)(?:\s+as\s+(.+))?$")
 SEQ_MESSAGE = re.compile(r"^([^:]+?)\s*(?:-->>|->>|-->|->|--x|-x|--\)|-\))"
@@ -65,12 +125,19 @@ SEQ_MESSAGE = re.compile(r"^([^:]+?)\s*(?:-->>|->>|-->|->|--x|-x|--\)|-\))"
 SEQ_TEXT = re.compile(r"^(?:Note\s+(?:over|left of|right of)\s+[^:]+:\s*|"
                       r"(?:loop|alt|else|opt|par|and|critical|break)\s+)(.+)$")
 
-
 ER_REL_OP = re.compile(r"[-.]{2}")
 ER_SKIP = re.compile(r"^(direction|style|classDef|class|accTitle|accDescr|title)\b")
 ER_NAME = r'(?:"([^"]+)"|([^\s{}\[\]":|]+))'
 ER_ALIAS = re.compile(r'^' + ER_NAME + r'\s*\[\s*"?([^"\]]+?)"?\s*\]\s*(\{.*)?$')
 ER_ENTITY = re.compile(r'^' + ER_NAME + r'\s*(\{.*)?$')
+
+
+def body_lines(source):
+    """(line number, line) of the lines after the header, without blank
+    lines and comments."""
+    lines = [(n, l) for n, l in enumerate(source.splitlines(), 1)
+             if l.strip() and not l.strip().startswith("%%")]
+    return lines[1:]
 
 
 def parse_er(lines):
@@ -118,22 +185,6 @@ def parse_er(lines):
     return list(dict.fromkeys(alias.get(e, e) for e in entities)) + texts
 
 
-def check_texts(drawing, texts):
-    """-> each text the drawing holds fewer times than the texts do: one
-    that is part of another (`id` of `user_id`, `ORDER` of `ORDER_ITEM`)
-    must still be there on its own."""
-    missing = []
-    for t in dict.fromkeys(texts):
-        if not t:
-            continue
-        need = sum(s.count(t) for s in texts)
-        have = drawing.count(t)
-        if have < need:
-            missing.append(repr(t) if need == 1
-                           else f"{t!r}, drawn {have} of {need} times")
-    return missing
-
-
 def sequence_texts(lines):
     """-> texts the drawing must hold: participants, messages, notes and
     block labels."""
@@ -150,6 +201,22 @@ def sequence_texts(lines):
             texts = [m.group(1)]
         out += [t.strip() for t in texts if t.strip()]
     return out
+
+
+def check_texts(drawing, texts):
+    """-> each text the drawing holds fewer times than the texts do: one
+    that is part of another (`id` of `user_id`, `ORDER` of `ORDER_ITEM`)
+    must still be there on its own."""
+    missing = []
+    for t in dict.fromkeys(texts):
+        if not t:
+            continue
+        need = sum(s.count(t) for s in texts)
+        have = drawing.count(t)
+        if have < need:
+            missing.append(repr(t) if need == 1
+                           else f"{t!r}, drawn {have} of {need} times")
+    return missing
 
 
 # ---------------------------------------------------------------- helpers
@@ -174,26 +241,46 @@ def term_width():
     return None
 
 
-def save(source, drawing):
+def save(source, drawing, suffix):
     base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
     root = base / "mermaid-ascii"
     session = os.environ.get("CLAUDE_CODE_SESSION_ID") or "no-session"
     folder = root / session
     folder.mkdir(parents=True, exist_ok=True)
     stem = folder / (time.strftime("%Y%m%dT%H%M%S") + f"-{os.getpid()}")
-    stem.with_suffix(".mmd").write_text(source, encoding="utf-8")
+    stem.with_suffix(suffix).write_text(source, encoding="utf-8")
     stem.with_suffix(".txt").write_text(drawing + "\n", encoding="utf-8")
     drawings = sorted(folder.glob("*.txt"))
     for old in drawings[:-KEEP_PER_SESSION]:
         old.unlink(missing_ok=True)
-        old.with_suffix(".mmd").unlink(missing_ok=True)
+        for src in (".dot", ".mmd"):
+            old.with_suffix(src).unlink(missing_ok=True)
     cutoff = time.time() - SESSION_MAX_AGE_DAYS * 86400
     for other in root.iterdir():
         if other != folder and other.is_dir() and other.stat().st_mtime < cutoff:
             for f in other.iterdir():
                 f.unlink(missing_ok=True)
             other.rmdir()
-    return stem.with_suffix(".mmd")
+    return stem.with_suffix(suffix)
+
+
+def report(stderr):
+    """Print mermaid-ascii's diagnostics, one line each; -> them."""
+    text = stderr.strip()
+    try:
+        diags = json.loads(text.splitlines()[-1])["diagnostics"] if text else []
+    except (ValueError, KeyError, TypeError):
+        warn(text)        # not --diagnostics json: a flag or config error
+        return []
+    for d in diags:
+        line = d.get("subject", {}).get("line")
+        msg = f"{d['severity']}: {d['code']}: "
+        msg += f"line {line}: " if line else ""
+        msg += d["message"]
+        if d.get("fixes"):
+            msg += f" (fixes: {', '.join(d['fixes'])})"
+        warn(msg)
+    return diags
 
 
 def main(args):
@@ -203,9 +290,7 @@ def main(args):
     for stream in (sys.stdin, sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")
     source = sys.stdin.read()
-    lines = [(n, l) for n, l in enumerate(source.splitlines(), 1)
-             if l.strip() and not l.strip().startswith("%%")]
-    if not lines:
+    if not source.strip():
         warn("render: the source is empty")
         return 3
 
@@ -226,26 +311,27 @@ def main(args):
         passed.append(arg)
         i += 1
 
-    header = lines[0][1].strip()
-    kind = ("sequence" if header.startswith("sequenceDiagram")
-            else "er" if header.startswith("erDiagram")
-            else None)
+    kind = kind_of(source)
+    texts = None
     try:
-        if kind is None:
+        if kind in ("dot", "flowchart"):
+            own = ["--layout", "easy", "--verify", "--partial"]
+        elif kind in ("er", "sequence"):
+            own = ["-p", "0", "-x", "4", "-y", "2"]
+            texts = (parse_er(body_lines(source)) if kind == "er"
+                     else sequence_texts(body_lines(source)))
+        else:
             raise Rejected(
-                f"render.py draws a sequenceDiagram or an erDiagram, not "
-                f"{header.split()[0]!r}; draw a flowchart, a state machine "
-                f"or dependencies with the graph-easy skill")
-        if kind == "er":
-            er_texts = parse_er(lines[1:])
+                f"render.py draws a DOT graph, an erDiagram or a "
+                f"sequenceDiagram, not {kind!r}; write a state machine, "
+                f"dependencies or a flow as a DOT graph")
     except Rejected as e:
         warn(f"rejected, not rendered: {e}")
         return 3
 
-    cmd = ["mermaid-ascii", "-f", "-", "-p", "0", "-x", "4", "-y", "2"] + passed
+    cmd = (["mermaid-ascii", "-f", "-", "--diagnostics", "json",
+            "--max-width", str(width)] + own + passed)
     try:
-        # A failed write to its stdin leaves mermaid-ascii waiting for the
-        # end of input, so it must not wait forever.
         run = subprocess.run(cmd, input=source, capture_output=True,
                              encoding="utf-8", timeout=RENDER_TIMEOUT)
     except FileNotFoundError:
@@ -254,29 +340,35 @@ def main(args):
     except subprocess.TimeoutExpired:
         warn(f"mermaid-ascii did not finish in {RENDER_TIMEOUT} s")
         return 2
-    if run.stderr:
-        sys.stderr.write(run.stderr if run.stderr.endswith("\n")
-                         else run.stderr + "\n")
+    if "unknown flag: --diagnostics" in run.stderr:
+        warn("render: the mermaid-ascii installed is upstream's, without the "
+             "easy layout (unknown flag: --diagnostics); install the fork, "
+             "see the skill")
+        return 127
+    diags = report(run.stderr)
     drawing = run.stdout.rstrip("\n")
-    if run.returncode != 0:
+    code = run.returncode
+    if code == 0 and texts is not None:
+        missing = check_texts(drawing, texts)
+        if missing:
+            warn("check failed, the drawing is wrong; do not use it. Missing "
+                 "or cut by a line: " + "; ".join(missing) + ". Simplify the "
+                 "layout: shorter labels, fewer participants or entities, or "
+                 "two diagrams")
+            code = 4
+    if code != 0:
+        if code == 4:
+            warn("the drawing is incomplete; do not use it: it is printed for "
+                 "diagnosis only")
         if drawing:
             print(drawing)
-        return run.returncode
-
-    missing = check_texts(drawing, sequence_texts(lines[1:])
-                          if kind == "sequence" else er_texts)
-    if missing:
-        warn("check failed, the drawing is wrong; do not use it. Missing "
-             "or cut by a line: " + "; ".join(missing) + ". Simplify the "
-             "layout: shorter labels, fewer participants or entities, or "
-             "two diagrams")
-        print(drawing)
-        return 4
+        return code
     cols = max(len(line) for line in drawing.split("\n"))
-    if cols > width:
+    if cols > width and not any(d.get("code") == "width" for d in diags):
         warn(f"warning: the drawing is {cols} columns wide, the terminal "
              f"{width}")
-    warn(f"source: {save(source, drawing)}")
+    suffix = ".dot" if kind == "dot" else ".mmd"
+    warn(f"source: {save(source, drawing, suffix)}")
     print(drawing)
     return 0
 

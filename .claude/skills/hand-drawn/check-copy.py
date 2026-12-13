@@ -27,7 +27,7 @@ import sys
 from pathlib import Path
 
 SKILL = "hand-drawn"
-SIBLINGS = ("graph-easy", "mermaid-ascii")    # their drawings are checked by their own hook
+SIBLINGS = ("mermaid-ascii",)    # its drawings are checked by its own hook
 FENCE = re.compile(r"^([ \t]*)```text[ \t]*\n(.*?)\n[ \t]*```", re.S | re.M)
 SIMILAR = 0.5
 

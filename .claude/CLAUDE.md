@@ -28,10 +28,10 @@ as well.
 
 Draw it with a skill:
 
-- `graph-easy` - state machines, dependencies, flows with cycles or back
-  edges: where the point is in the edges.
+- `mermaid-ascii` - state machines, dependencies, flows with cycles or
+  back edges, written in DOT: where the point is in the edges; database
+  tables and their relations, as a Mermaid erDiagram.
 - `hand-drawn` - architecture and documentation diagrams, call sequences:
   where the point is in the placement.
-- `mermaid-ascii` - database tables and their relations.
 
 Never show a hand-drawn diagram that its `check.py` has not passed.

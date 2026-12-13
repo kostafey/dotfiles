@@ -1,6 +1,6 @@
 ---
 name: hand-drawn
-description: Draw a diagram in the response by hand, as text typed character by character, and check it with this skill's check.py before it is shown. Use when the point of a part of the answer is in where things stand - an architecture or documentation diagram (hosts, services, request paths, pipelines, groups side by side, a side input next to a chain) or a call sequence between participants - that boxes and arrows show better than prose; also when the user asks for a diagram, a scheme or a picture of how something works, or invokes /hand-drawn. State machines, dependencies and flows with cycles or back edges go to graph-easy; database tables to mermaid-ascii.
+description: Draw a diagram in the response by hand, as text typed character by character, and check it with this skill's check.py before it is shown. Use when the point of a part of the answer is in where things stand - an architecture or documentation diagram (hosts, services, request paths, pipelines, groups side by side, a side input next to a chain) or a call sequence between participants - that boxes and arrows show better than prose; also when the user asks for a diagram, a scheme or a picture of how something works, or invokes /hand-drawn. State machines, dependencies, flows with cycles or back edges, and database tables go to mermaid-ascii.
 ---
 
 # Diagram drawn by hand
@@ -20,14 +20,15 @@ Draw by hand when the point of the diagram is in where things stand:
   paths, pipelines; groups side by side (two hosts, two providers,
   client and server); a side input or a side branch next to a main
   chain (a rate source feeding one step, a cache beside an object),
-  which graph-easy either widens past the terminal or reorders;
+  which the mermaid-ascii layout either widens past the terminal or
+  reorders;
 - call sequences between participants, with notes along the lifelines
   (`|-- parse`), which mermaid-ascii turns into four-line self-messages.
 
 A graph whose point is in its edges - a state machine, dependencies, a
-flow with cycles or back edges - goes to graph-easy: routing those edges
-around the boxes is where a hand layout fails, and `check.py` does not
-see a wrong route. Database tables go to mermaid-ascii.
+flow with cycles or back edges - goes to mermaid-ascii: routing those
+edges around the boxes is where a hand layout fails, and `check.py` does
+not see a wrong route. Database tables go to mermaid-ascii too.
 
 ## Steps
 
