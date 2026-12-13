@@ -302,7 +302,9 @@ EOF
 `render.py` keeps the source (`.dot` or `.mmd`) and the drawing (`.txt`)
 of each diagram it drew in
 `${XDG_CACHE_HOME:-~/.cache}/mermaid-ascii/<session>/`, the last 50 per
-session, and prints the source's path as `source:`. When the user wants
+session, and prints the source's path as `source:`, followed by
+`drawn by` and the version of the mermaid-ascii that drew it, as
+`mermaid-ascii --version` prints it. When the user wants
 to change a diagram, give them that path; when they hand back an edited
 source, render it as it is.
 

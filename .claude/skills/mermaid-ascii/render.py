@@ -265,13 +265,16 @@ def save(source, drawing, suffix):
 
 
 def report(stderr):
-    """Print mermaid-ascii's diagnostics, one line each; -> them."""
+    """Print mermaid-ascii's diagnostics, one line each; -> them, and the
+    binary's version line ("" from a build before --version)."""
     text = stderr.strip()
     try:
-        diags = json.loads(text.splitlines()[-1])["diagnostics"] if text else []
-    except (ValueError, KeyError, TypeError):
+        data = json.loads(text.splitlines()[-1]) if text else {}
+        diags = data.get("diagnostics", [])
+        version = data.get("version", "")
+    except (ValueError, AttributeError, TypeError):
         warn(text)        # not --diagnostics json: a flag or config error
-        return []
+        return [], ""
     for d in diags:
         line = d.get("subject", {}).get("line")
         msg = f"{d['severity']}: {d['code']}: "
@@ -280,7 +283,7 @@ def report(stderr):
         if d.get("fixes"):
             msg += f" (fixes: {', '.join(d['fixes'])})"
         warn(msg)
-    return diags
+    return diags, version
 
 
 def main(args):
@@ -345,7 +348,7 @@ def main(args):
              "easy layout (unknown flag: --diagnostics); install the fork, "
              "see the skill")
         return 127
-    diags = report(run.stderr)
+    diags, version = report(run.stderr)
     drawing = run.stdout.rstrip("\n")
     code = run.returncode
     if code == 0 and texts is not None:
@@ -368,7 +371,8 @@ def main(args):
         warn(f"warning: the drawing is {cols} columns wide, the terminal "
              f"{width}")
     suffix = ".dot" if kind == "dot" else ".mmd"
-    warn(f"source: {save(source, drawing, suffix)}")
+    drawn_by = f"; drawn by mermaid-ascii {version}" if version else ""
+    warn(f"source: {save(source, drawing, suffix)}{drawn_by}")
     print(drawing)
     return 0
 
