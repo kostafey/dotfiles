@@ -105,6 +105,11 @@ own drawing, and never drops an edge or a label without saying so.
   One edge fewer keeps the layout straighter, and one label reads better
   than two side by side. Keep two edges when their styles differ (one
   dashed), or when only one has a label.
+- No common end that many branches lead to (`done`, `ok`, `placed`):
+  with five or six edges into one node, the box grows wide to take them
+  and the edges go round the whole drawing to reach it. Let the last
+  step of each branch be its end, and say in the prose what the ends
+  have in common.
 - In DOT, leave `rankdir` out: top to bottom is the default and fits the
   terminal. In Graph::Easy's notation the default is left to right
   (`flow: east`), which suits a chain of three or four nodes; for a
