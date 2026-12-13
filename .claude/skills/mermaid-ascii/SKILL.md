@@ -308,8 +308,21 @@ source, render it as it is.
 
 ## When mermaid-ascii is missing
 
-If `render.py` reports `mermaid-ascii: command not found`, or that the
-installed one is upstream's (`unknown flag: --diagnostics`), say so and
-give the install commands of the fork:
+If `render.py` reports `mermaid-ascii: command not found` (exit 127), or
+that the installed one is upstream's (`unknown flag: --diagnostics`), say
+so and give the install command of the fork; do not draw the diagram by
+hand instead. Every push to the fork's `gridlayout` branch is built into
+the release `gridlayout-latest`, so this fetches its current binary into
+`~/.local/bin`, which must be on `PATH`:
+
+```bash
+curl -sSL "https://github.com/kostafey/mermaid-ascii/releases/download/gridlayout-latest/mermaid-ascii_$(uname)_$(uname -m).tar.gz" | tar xz -C ~/.local/bin mermaid-ascii
+```
+
+On 64-bit ARM Linux, where `uname -m` says `aarch64`, the archive is
+`..._Linux_arm64.tar.gz`. On Windows, the binary is in
+`mermaid-ascii_Windows_x86_64.zip` of the same release
+(https://github.com/kostafey/mermaid-ascii/releases/tag/gridlayout-latest).
+Without a download, build it with Go 1.21 or later:
 `git clone -b gridlayout https://github.com/kostafey/mermaid-ascii && cd mermaid-ascii && go install .`
-Do not draw the diagram by hand instead.
+(`go install ...@latest` does not work for the fork).
