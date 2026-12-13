@@ -92,11 +92,13 @@ own drawing, and never drops an edge or a label without saying so.
   hints"); otherwise let the edges carry the meaning, and do not refer
   to "the box on the left".
 - Several sources, nodes no edge goes into (the inputs of a pipeline,
-  two clients of one service): put them on one rank,
-  `[ a ], [ b ] { rank: same; }` or `{ rank=same; a; b }`. Without it,
-  each source's chain is placed after the one before, down the first
-  column: `a -> x -> m` and `b -> y -> m` come out as one column a, x,
-  b, y, m, which reads as one chain, and nothing warns.
+  two clients of one service), start on the first rank by themselves,
+  top to bottom and left to right, in an order the layout picks. When
+  the order matters, write it: `{ rank=same; a; b }` in DOT keeps the
+  order written, `[ a ], [ b ] { rank: same; }` keeps none. Bottom to
+  top (`flow: north`, `rankdir=BT`), the sources may end up on different
+  rows: put them on one rank the same way. Parts of a graph that share
+  no edge are drawn one under the other.
 - Two edges between the same two nodes, one each way, in one style:
   write one edge with both labels, the way there first,
   `[ a ] <-- send / ack --> [ b ]` or `a -> b [dir=both, label="send / ack"]`.
