@@ -29,8 +29,9 @@ as well.
 Draw it with a skill:
 
 - `mermaid-ascii` - state machines, dependencies, flows with cycles or
-  back edges, written in DOT: where the point is in the edges; database
-  tables and their relations, as a Mermaid erDiagram.
+  back edges, written in Graph::Easy's notation or in DOT: where the
+  point is in the edges; database tables and their relations, as a
+  Mermaid erDiagram.
 - `hand-drawn` - architecture and documentation diagrams, call sequences:
   where the point is in the placement.
 
