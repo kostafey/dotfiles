@@ -91,6 +91,18 @@ own drawing, and never drops an edge or a label without saying so.
   side by side, say so with `{ rank=same; b; c }` (see "Placement
   hints"); otherwise let the edges carry the meaning, and do not refer
   to "the box on the left".
+- Several sources, nodes no edge goes into (the inputs of a pipeline,
+  two clients of one service): put them on one rank,
+  `[ a ], [ b ] { rank: same; }` or `{ rank=same; a; b }`. Without it,
+  each source's chain is placed after the one before, down the first
+  column: `a -> x -> m` and `b -> y -> m` come out as one column a, x,
+  b, y, m, which reads as one chain, and nothing warns.
+- Two edges between the same two nodes, one each way, in one style:
+  write one edge with both labels, the way there first,
+  `[ a ] <-- send / ack --> [ b ]` or `a -> b [dir=both, label="send / ack"]`.
+  One edge fewer keeps the layout straighter, and one label reads better
+  than two side by side. Keep two edges when their styles differ (one
+  dashed), or when only one has a label.
 - In DOT, leave `rankdir` out: top to bottom is the default and fits the
   terminal. In Graph::Easy's notation the default is left to right
   (`flow: east`), which suits a chain of three or four nodes; for a
@@ -228,9 +240,10 @@ reading of its test files).
 
 ### Placement hints
 
-- `rank: same` on a list puts its nodes on one rank:
+- `rank: same` on a list puts its nodes on one rank, in no set order:
   `[ a ], [ b ] { rank: same; }`; nodes with one number, `{ rank: 2; }`,
-  share a rank too.
+  share a rank too. When the order matters, write the graph in DOT,
+  whose `rank=same` keeps the order written.
 - `{ style: invisible; }`: the edge counts for placement and is not
   drawn.
 - There is no `constraint=false` and no side-by-side pair: when a back
