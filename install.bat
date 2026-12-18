@@ -9,6 +9,7 @@ rem -------------------------------------------------------------------
 rem  Pi
 rem
 mklink /J C:\Users\konstantin.sedykh\.pi\agent\themes c:\dotfiles\.pi\agent\themes
+mklink /J C:\Users\konstantin.sedykh\.pi\agent\extensions c:\dotfiles\.pi\agent\extensions
 if exist C:\Users\konstantin.sedykh\.pi\agent\models.json del C:\Users\konstantin.sedykh\.pi\agent\models.json
 mklink /H C:\Users\konstantin.sedykh\.pi\agent\models.json c:\dotfiles\.pi\agent\models_Vulkan.json
 if exist C:\Users\konstantin.sedykh\.pi\agent\mcp.json del C:\Users\konstantin.sedykh\.pi\agent\mcp.json

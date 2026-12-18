@@ -25,9 +25,11 @@ mkdir -p ~/.config/opencode/themes
 ln -sf /data/dotfiles/.config/opencode/themes/organic-green.json ~/.config/opencode/themes/organic-green.json
 ln -sf /data/dotfiles/.config/opencode/opencode.jsonc ~/.config/opencode/opencode.jsonc
 
-# pi: a link to the whole directory, since Pi watches it to hot-reload a theme
+# pi: links to whole directories, since Pi watches themes to hot-reload them
+# and loads every extension it finds
 mkdir -p ~/.pi/agent
 ln -sfn /data/dotfiles/.pi/agent/themes ~/.pi/agent/themes
+ln -sfn /data/dotfiles/.pi/agent/extensions ~/.pi/agent/extensions
 for f in settings.json models.json mcp.json AGENTS.md; do
     ln -sf /data/dotfiles/.pi/agent/$f ~/.pi/agent/$f
 done
