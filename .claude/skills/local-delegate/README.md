@@ -262,11 +262,13 @@ every mode; the POSIX side, `run` only, on Ubuntu 24.04 under WSL.
 ## Model
 
 The script pins `--provider local --model qwen3.5-4b --thinking off -ne -ns
--np --no-mcp --no-approve` on every Pi call. With the provider pinned, Pi
+-np -nc --no-mcp --no-approve` on every Pi call. With the provider pinned, Pi
 never reaches a cloud model; even an unknown model id goes to the same
-llama-server. Context files (`AGENTS.md`, `CLAUDE.md`) stay enabled. The
-health check reads the server address from the `local` provider's `baseUrl`
-in `~/.pi/agent/models.json`.
+llama-server. Context files (`AGENTS.md`, `CLAUDE.md`) are off (`-nc`): the
+task comes whole in the prompt, and on 2026-12-18 a project's `CLAUDE.md`
+took 3,266 of the 4,525 tokens of an `ask` prompt. The health check reads
+the server address from the `local` provider's `baseUrl` in
+`~/.pi/agent/models.json`.
 
 To change the model, edit `PROVIDER` and `MODEL` at the top of the script,
 and the provider in `~/.pi/agent/models.json`.

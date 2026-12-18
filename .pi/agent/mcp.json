@@ -3,7 +3,7 @@
     "ejc-sql": {
       "url": "http://127.0.0.1:8765/mcp",
       "headers": {
-        "Authorization": "!sed -n 's/.*:token *\"\\([^\"]*\\)\".*/Bearer \\1/p' ~/.ejc-sql/mcp.edn"
+        "Authorization": "!sed -n 's/.*:token *\"\\([^\"]*\\)\".*/Bearer \\1/p' \"${APPDATA:-$HOME}/.ejc-sql/mcp.edn\""
       },
       "exposure": "direct",
       "toolExposure": {

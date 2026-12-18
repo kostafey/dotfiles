@@ -63,8 +63,10 @@ except ImportError:  # Windows
 PROVIDER = "local"
 MODEL = "qwen3.5-4b"
 DEFAULT_BASE_URL = "http://127.0.0.1:8012"
+# -nc: no AGENTS.md or CLAUDE.md.  The task comes whole in the prompt, and a
+# project's CLAUDE.md can take a quarter of the local model's small context.
 PIN_FLAGS = ["--provider", PROVIDER, "--model", MODEL, "--thinking", "off",
-             "-ne", "-ns", "-np", "--no-mcp", "--no-approve"]
+             "-ne", "-ns", "-np", "-nc", "--no-mcp", "--no-approve"]
 SESSION_ID = "claude-delegate"
 SESSION_MAX_BYTES = 2 * 1024 * 1024
 SHORT_LOG_LINES = 40

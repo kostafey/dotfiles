@@ -9,7 +9,12 @@ rem -------------------------------------------------------------------
 rem  Pi
 rem
 mklink /J C:\Users\konstantin.sedykh\.pi\agent\themes c:\dotfiles\.pi\agent\themes
-mklink /H C:\Users\konstantin.sedykh\.pi\agent\models.json c:\dotfiles\.pi\agent\models.json
+if exist C:\Users\konstantin.sedykh\.pi\agent\models.json del C:\Users\konstantin.sedykh\.pi\agent\models.json
+mklink /H C:\Users\konstantin.sedykh\.pi\agent\models.json c:\dotfiles\.pi\agent\models_Vulkan.json
+if exist C:\Users\konstantin.sedykh\.pi\agent\mcp.json del C:\Users\konstantin.sedykh\.pi\agent\mcp.json
 mklink /H C:\Users\konstantin.sedykh\.pi\agent\mcp.json c:\dotfiles\.pi\agent\mcp.json
-mklink /H C:\Users\konstantin.sedykh\.pi\agent\settings.json c:\dotfiles\.pi\agent\settings.json
+if exist C:\Users\konstantin.sedykh\.pi\agent\settings.json del C:\Users\konstantin.sedykh\.pi\agent\settings.json
+mklink /H C:\Users\konstantin.sedykh\.pi\agent\settings.json c:\dotfiles\.pi\agent\settings_Vulkan.json
+if exist C:\Users\konstantin.sedykh\.pi\agent\AGENTS.md del C:\Users\konstantin.sedykh\.pi\agent\AGENTS.md
+mklink /H C:\Users\konstantin.sedykh\.pi\agent\AGENTS.md c:\dotfiles\.pi\agent\AGENTS.md
 
