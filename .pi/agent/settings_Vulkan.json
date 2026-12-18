@@ -3,6 +3,7 @@
   "defaultProvider": "local",
   "defaultModel": "qwen3.5-4b",
   "theme": "organic-green",
+  "showHardwareCursor": true,
   "compaction": {
     "reserveTokens": 8192,
     "keepRecentTokens": 4000
