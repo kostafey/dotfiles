@@ -17,4 +17,6 @@ if exist C:\Users\konstantin.sedykh\.pi\agent\settings.json del C:\Users\konstan
 mklink /H C:\Users\konstantin.sedykh\.pi\agent\settings.json c:\dotfiles\.pi\agent\settings_Vulkan.json
 if exist C:\Users\konstantin.sedykh\.pi\agent\AGENTS.md del C:\Users\konstantin.sedykh\.pi\agent\AGENTS.md
 mklink /H C:\Users\konstantin.sedykh\.pi\agent\AGENTS.md c:\dotfiles\.pi\agent\AGENTS.md
+if exist C:\Users\konstantin.sedykh\.pi\agent\APPEND_SYSTEM.md del C:\Users\konstantin.sedykh\.pi\agent\APPEND_SYSTEM.md
+mklink /H C:\Users\konstantin.sedykh\.pi\agent\APPEND_SYSTEM.md c:\dotfiles\.pi\agent\APPEND_SYSTEM_Windows.md
 

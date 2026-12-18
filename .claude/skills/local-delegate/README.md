@@ -266,7 +266,13 @@ The script pins `--provider local --model qwen3.5-4b --thinking off -ne -ns
 never reaches a cloud model; even an unknown model id goes to the same
 llama-server. Context files (`AGENTS.md`, `CLAUDE.md`) are off (`-nc`): the
 task comes whole in the prompt, and on 2026-12-18 a project's `CLAUDE.md`
-took 3,266 of the 4,525 tokens of an `ask` prompt. The health check reads
+took 3,266 of the 4,525 tokens of an `ask` prompt. In `ask` mode the script
+appends `APPEND_SYSTEM.md` of Pi's agent directory, if there is one, before
+`pi-delegate-ask.md`: on Windows `install.bat` links there the notes on the
+OS and Git Bash, `.pi/agent/APPEND_SYSTEM_Windows.md` of the dotfiles. Pi
+itself appends that file only to a call without `--append-system-prompt`.
+The summary of `run` mode gets an empty `--append-system-prompt`, which keeps
+the notes out: it runs no commands. The health check reads
 the server address from the `local` provider's `baseUrl` in
 `~/.pi/agent/models.json`.
 

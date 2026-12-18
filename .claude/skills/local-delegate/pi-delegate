@@ -157,12 +157,16 @@ class ProjectLock:
 
 # Local model
 
+def agent_dir():
+    """Pi's configuration directory."""
+    return Path(os.environ.get("PI_CODING_AGENT_DIR")
+                or Path.home() / ".pi/agent")
+
+
 def base_url():
     """The llama-server root, from the provider in Pi's models.json."""
-    agent_dir = Path(os.environ.get("PI_CODING_AGENT_DIR")
-                     or Path.home() / ".pi/agent")
     try:
-        models = json.loads((agent_dir / "models.json")
+        models = json.loads((agent_dir() / "models.json")
                             .read_text(encoding="utf-8"))
         url = models["providers"][PROVIDER]["baseUrl"]
         return re.sub(r"/v1/?$", "", url.rstrip("/"))
@@ -1168,7 +1172,10 @@ def summarize(command, text, lines, first_line, code, seconds, log, cwd,
         pick_line=PICK_LINE if groups else "",
         pick_rule=PICK_RULE.format(max_picked=MAX_PICKED) if groups else "")
     stdin = f"{body}\n\nCANDIDATES:\n{listing}" if groups else body
-    answer = pi(["--no-session", "--no-tools", prompt], cwd, deadline,
+    # An empty --append-system-prompt keeps Pi from appending APPEND_SYSTEM.md
+    # of its agent directory: the summary runs no commands.
+    answer = pi(["--no-session", "--no-tools", "--append-system-prompt", "",
+                 prompt], cwd, deadline,
                 stdin_text=stdin)
     summary, failures, notes, picks = parse_summary(answer)
     if not summary:
@@ -1316,8 +1323,14 @@ def cmd_ask(args):
             # Without --session every ask starts clean: a small model holds
             # on to what it concluded before, wrong conclusions included.
             session = session_args(key) if args.session else ["--no-session"]
+            # Pi appends APPEND_SYSTEM.md of its agent directory (the notes
+            # on the OS and shell, on Windows) only when no
+            # --append-system-prompt is given, so it goes in here by hand.
+            env = agent_dir() / "APPEND_SYSTEM.md"
+            env_args = (["--append-system-prompt", str(env)]
+                        if env.is_file() else [])
             answer = pi([*session,
-                         "--tools", "read,bash",
+                         "--tools", "read,bash", *env_args,
                          "--append-system-prompt", str(ASK_PROMPT), task],
                         root, deadline)
     except Unavailable as error:
