@@ -1,6 +1,6 @@
 /**
- * Compact transcript: removes the blank rows Pi draws inside tool, skill and
- * summary blocks.
+ * Compact transcript: removes the blank rows Pi draws inside user prompt,
+ * tool, skill and summary blocks.
  *
  * Pi 1.10 hard-codes a vertical padding of one row in these boxes; the
  * outputPad setting changes only the horizontal one. The tool renderers add
@@ -15,8 +15,9 @@ import {
   type ExtensionAPI,
   SkillInvocationMessageComponent,
   ToolExecutionComponent,
+  UserMessageComponent,
 } from "@earendil-works/pi-coding-agent";
-import { Box, Spacer, Text } from "@earendil-works/pi-tui";
+import { Box, Markdown, Spacer, Text } from "@earendil-works/pi-tui";
 
 // /reload loads this file again, but the classes stay the same: patch once.
 const PATCHED = Symbol.for("dotfiles.compact-output");
@@ -28,6 +29,24 @@ function patchUpdateDisplay(cls: any, flatten: (self: any) => void) {
   proto.updateDisplay = function (this: any, ...args: unknown[]) {
     flatten(this);
     return original.apply(this, args);
+  };
+  proto[PATCHED] = true;
+}
+
+/**
+ * The user prompt is a Markdown that pads and colors its own background, and
+ * rebuild() creates it anew: flatten it after every rebuild.
+ */
+function patchUserMessage(cls: any) {
+  const proto = cls?.prototype;
+  if (!proto || proto[PATCHED] || typeof proto.rebuild !== "function") return;
+  const original = proto.rebuild;
+  proto.rebuild = function (this: any, ...args: unknown[]) {
+    const result = original.apply(this, args);
+    for (const child of this.children ?? []) {
+      if (child instanceof Markdown) child.paddingY = 0;
+    }
+    return result;
   };
   proto[PATCHED] = true;
 }
@@ -55,6 +74,7 @@ function wrap(render: any) {
 }
 
 export default function (pi: ExtensionAPI) {
+  patchUserMessage(UserMessageComponent);
   patchUpdateDisplay(ToolExecutionComponent, (self) => {
     if (self.contentBox) self.contentBox.paddingY = 0;
     if (self.contentText) self.contentText.paddingY = 0;
