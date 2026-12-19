@@ -39,12 +39,13 @@
   "effortLevel": "xhigh",
   "modelSettings": {
     "claude-opus-5-5": {
-      "effortLevel": "xhigh"
+      "effortLevel": "xhigh",
+      "autoCompactWindow": 1000000
     }
   },
   "autoUpdatesChannel": "stable",
   "theme": "custom:organic-green",
   "switchModelsOnFlag": false,
   "wheelScrollAccelerationEnabled": false,
-  "agentPushNotifEnabled": true
+  "agentPushNotifEnabled": false
 }
