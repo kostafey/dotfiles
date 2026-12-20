@@ -78,6 +78,15 @@ git clone https://github.com/stumpwm/stumpwm-contrib.git
 
 # ------------------------------------------------------------
 # fonts
+# Neither is packaged in Void:
+# * JetBrains Mono Medium, the default font of Emacs.
+# curl -L -o /tmp/JetBrainsMono.zip https://github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip
+# unzip -j /tmp/JetBrainsMono.zip 'fonts/ttf/JetBrainsMono-*.ttf' -d ~/.fonts
+# * JuliaMono Medium, the symbols and braille JetBrains Mono lacks, in Emacs
+#   (basic-look-and-feel.el in .emacs.d).
+# curl -L https://github.com/cormullion/juliamono/releases/latest/download/JuliaMono-ttf.tar.gz | tar -xz -C ~/.fonts JuliaMono-Medium.ttf
+# fc-cache ~/.fonts
+#
 # cd ~/.fonts
 # sudo mkfontscale
 # sudo mkfontdir
