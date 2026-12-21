@@ -9,3 +9,5 @@ node_modules
 .clj-kondo
 .lsp
 __pycache__
+.claude/hooks/pi-news
+.claude/hooks/pi-news.exe

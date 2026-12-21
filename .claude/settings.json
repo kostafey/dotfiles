@@ -22,7 +22,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "f=\"$HOME/.claude/hooks/pi-news.py\"; [ ! -f \"$f\" ] || python3 \"$f\"",
+            "command": "f=\"$HOME/.claude/hooks/pi-news\"; [ ! -x \"$f\" ] || exec \"$f\"; [ ! -f \"$f.py\" ] || python3 \"$f.py\"",
             "timeout": 10
           }
         ]
@@ -33,7 +33,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "f=\"$HOME/.claude/hooks/pi-news.py\"; [ ! -f \"$f\" ] || python3 \"$f\"",
+            "command": "f=\"$HOME/.claude/hooks/pi-news\"; [ ! -x \"$f\" ] || exec \"$f\"; [ ! -f \"$f.py\" ] || python3 \"$f.py\"",
             "timeout": 10
           }
         ]

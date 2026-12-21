@@ -14,6 +14,9 @@
 mkdir -p ~/.claude/themes ~/.claude/skills
 ln -sf /data/dotfiles/.claude/themes/organic-green.json ~/.claude/themes/organic-green.json
 ln -sfn /data/dotfiles/.claude/hooks ~/.claude/hooks
+# without zig the hook runs as pi-news.py, slower
+! command -v zig >/dev/null || zig build-exe -lc -O ReleaseSafe -fstrip \
+    -femit-bin=/data/dotfiles/.claude/hooks/pi-news /data/dotfiles/.claude/hooks/pi-news.zig
 ln -sfn /data/dotfiles/.claude/skills/local-delegate ~/.claude/skills/local-delegate
 ln -sfn /data/dotfiles/.claude/skills/mermaid-ascii ~/.claude/skills/mermaid-ascii
 ln -sfn /data/dotfiles/.claude/skills/hand-drawn ~/.claude/skills/hand-drawn

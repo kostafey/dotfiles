@@ -2,6 +2,9 @@
 """Claude Code hook for UserPromptSubmit and PostToolUse: tell Claude what
 is new in the Pi sessions of the same repository.
 
+This is the fallback for a machine where pi-news.zig, which does the same
+faster, is not built: change both.
+
 Pi appends every session to a JSONL file under ~/.pi/agent/sessions (see
 session-format.md in its docs). The hook takes the prompts and the final
 answers from there, leaves out the tool calls and their output, and prints
