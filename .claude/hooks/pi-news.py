@@ -190,7 +190,7 @@ def changed_files(root, turn, listing):
         if not listing:
             names = git(root, "ls-files", "-z", "-co", "--exclude-standard")
             for name in filter(None, (names or "").split("\0")):
-                path = os.path.join(root, name)
+                path = os.path.normpath(os.path.join(root, name))
                 try:
                     listing[path] = os.lstat(path).st_mtime_ns / 1e6
                 except OSError:
