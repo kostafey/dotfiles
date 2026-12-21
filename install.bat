@@ -4,6 +4,8 @@ rem
 if not exist "%USERPROFILE%\.claude\skills" mkdir "%USERPROFILE%\.claude\skills"
 if not exist "%USERPROFILE%\.claude\hooks" (
    mklink /J "%USERPROFILE%\.claude\hooks" c:\dotfiles\.claude\hooks)
+rem  without zig the hook runs as pi-news.py, slower
+where /q zig && zig build-exe -lc -O ReleaseSafe -fstrip -femit-bin=c:\dotfiles\.claude\hooks\pi-news.exe c:\dotfiles\.claude\hooks\pi-news.zig
 if not exist "%USERPROFILE%\.claude\skills\mermaid-ascii" (
    mklink /J "%USERPROFILE%\.claude\skills\mermaid-ascii" c:\dotfiles\.claude\skills\mermaid-ascii)
 if not exist "%USERPROFILE%\.claude\skills\hand-drawn" (
